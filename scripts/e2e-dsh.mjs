@@ -183,38 +183,6 @@ function waitForHttp(url, timeoutMs, cookie) {
   })
 }
 
-/**
- * Wait for one exact status. The plugin bundle route is registered while the
- * profile loads, so it can answer 404 for a moment after the port is listening —
- * a bare `< 500` readiness probe would accept that 404 and report a false miss.
- */
-function waitForStatus(url, status, timeoutMs, cookie) {
-  const started = Date.now()
-  return new Promise((resolvePromise, reject) => {
-    const tick = () => {
-      const headers = cookie ? { cookie } : undefined
-      const req = http.get(url, { timeout: 3000, headers }, (res) => {
-        res.resume()
-        if (res.statusCode === status) {
-          resolvePromise(res.statusCode)
-          return
-        }
-        retry(res.statusCode)
-      })
-      req.on('error', () => retry(null))
-      req.on('timeout', () => { req.destroy(); retry(null) })
-    }
-    const retry = (last) => {
-      if (Date.now() - started > timeoutMs) {
-        reject(new Error(`timeout waiting for ${url} to answer ${status} (last: ${last})`))
-        return
-      }
-      setTimeout(tick, 500)
-    }
-    tick()
-  })
-}
-
 async function stopChild(child) {
   if (!child || child.killed) return
   const pid = child.pid
@@ -397,17 +365,23 @@ async function main() {
     }
 
     // Readiness only — the spec asserts the applied markers, which is the
-    // authoritative check. DSH >= 0.1.7 batches client bundles behind
-    // `/plugins/??<ids>&rev=<hash>`, so the per-plugin path legitimately 404s
-    // there and `/plugins/events` is the better liveness signal.
+    // authoritative check. DSH >= 0.2.3 composes client bundles behind
+    // `/plugins/??<ids>&rev=<hash>` combo routes and no longer answers the old
+    // per-plugin `/plugins/<package>/client.js` path or `/plugins/events`, so
+    // probe the shell index instead and require the boot graph (or the older
+    // module-loader facade) to be present.
     const cookie = primed && primed.cookie
-    const perPlugin = await waitForStatus(`${url}/plugins/ds-hentai/client.js`, 200, 20_000, cookie).then(() => true).catch(() => false)
-    if (perPlugin) {
-      console.error('e2e: /plugins/ds-hentai/client.js is served')
+    let shellIndex = ''
+    try {
+      const response = await fetch(`${url}/`, { headers: cookie ? { cookie } : undefined })
+      if (response.ok) shellIndex = await response.text()
+    } catch {}
+    if (/__DSH_BOOT__/.test(shellIndex)) {
+      console.error('e2e: web shell index carries the DSH boot graph')
+    } else if (/__ModuleLoader__/.test(shellIndex)) {
+      console.error('e2e: web shell index carries the module-loader facade')
     } else {
-      const events = await waitForStatus(`${url}/plugins/events`, 200, 15_000, cookie).then(() => true).catch(() => false)
-      if (events) console.error('e2e: per-plugin bundle path unused on this DSH; /plugins/events is served')
-      else console.error(`warning: no plugin bundle route answered on ${url}; continuing`)
+      console.error(`warning: ${url}/ did not expose a recognisable boot graph; continuing`)
     }
 
     env.DSH_E2E_URL = url

@@ -242,6 +242,10 @@ const THEME = Object.freeze({
   colorScheme: 'dark',
   tokens: Object.freeze({
     '--dsw-font-family': 'Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif',
+    // 0.2.3-alpha appearance picker: keep the selected option on the charcoal
+    // palette instead of falling back to the host's built-in values.
+    '--dsw-alias-appearance-selected-border': '#f1f1f1',
+    '--dsw-alias-appearance-selected-fill': '#4f535b',
     '--dsw-alias-bg-base': '#34353b',
     '--dsw-alias-bg-layer-1': '#3a3d44',
     '--dsw-alias-bg-layer-2': '#40454b',
@@ -249,6 +253,9 @@ const THEME = Object.freeze({
     '--dsw-alias-bg-module-platform': '#4f535b',
     '--dsw-alias-bg-multi-select': '#40454b',
     '--dsw-alias-bg-overlay': '#4f535b',
+    // 0.2.3-alpha Office presentation stage: near-black so slides stay legible
+    // inside the dark skin rather than painting the host's light stage colour.
+    '--dsw-alias-bg-presentation-stage': '#111318',
     '--dsw-alias-bg-skeleton': 'rgba(255,255,255,0.08)',
     '--dsw-alias-border-l1': 'rgba(141,141,141,0.28)',
     '--dsw-alias-border-l2-darkmode-thin': 'rgba(141,141,141,0.34)',
