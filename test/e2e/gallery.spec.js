@@ -163,3 +163,51 @@ test('best-effort chrome: clicking a gallery row opens that conversation', async
     await rm(workB, { recursive: true, force: true }).catch(() => {})
   }
 })
+
+test('best-effort chrome: native pages hide the session-only chrome', async ({ page }) => {
+  test.skip(!expectChrome, 'DSH_E2E_EXPECT_CHROME=0')
+  const workA = await mkdtemp(join(tmpdir(), 'ds-hentai-e2e-native-a-'))
+  const workB = await mkdtemp(join(tmpdir(), 'ds-hentai-e2e-native-b-'))
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(catalog.selectors.installed)).toBeAttached({ timeout: 45_000 })
+    await dismissFirstRun(page)
+    await createBlankSession(page, workA)
+    await createBlankSession(page, workB)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator(catalog.selectors.installed)).toBeAttached({ timeout: 45_000 })
+    await dismissFirstRun(page)
+    await page.waitForTimeout(1_500)
+
+    const galleryRow = page.locator('.dsh-ex-itg tbody tr').first()
+    await page.locator(catalog.selectors.chrome).getByRole('button', { name: 'Front Page', exact: true }).first().click()
+    await expect(galleryRow).toBeVisible({ timeout: 15_000 })
+    await galleryRow.click()
+    await expect(page.locator('body[data-dsh-exhentai-view="session"]')).toBeAttached({ timeout: 15_000 })
+    await expect(page.locator('[data-conversation-content]')).toHaveAttribute('data-conversation-session', /^session-/, { timeout: 15_000 })
+
+    // Guard the older hosts as well: with no native panel active, the session
+    // composer must stay mounted (the panel signal may be absent there).
+    const sessionComposer = page.locator('.dsh-ex-composer').first()
+    await expect(page.locator('body[data-dsh-exhentai-native-page="true"]')).toHaveCount(0)
+    expect(await sessionComposer.evaluate((el) => getComputedStyle(el).display)).not.toBe('none')
+
+    const plugins = page.locator('[class*="_sidebarCol"] button[aria-label="Plugins"]').first()
+    test.skip(!(await plugins.count()), 'host has no native Plugins page')
+    const composer = page.locator('.dsh-ex-composer').first()
+    await plugins.click()
+    await expect(page.locator('body[data-dsh-exhentai-native-page="true"]')).toBeAttached({ timeout: 15_000 })
+    expect(await composer.evaluate((el) => getComputedStyle(el).display)).toBe('none')
+
+    // The skin's Front Page nav must remain usable from a native page: it
+    // returns to the gallery, and opening a row restores the session chrome.
+    await page.locator(catalog.selectors.chrome).getByRole('button', { name: 'Front Page', exact: true }).first().click()
+    await expect(galleryRow).toBeVisible({ timeout: 15_000 })
+    await galleryRow.click()
+    await expect(page.locator('body[data-dsh-exhentai-native-page="true"]')).toHaveCount(0, { timeout: 15_000 })
+    expect(await composer.evaluate((el) => getComputedStyle(el).display)).not.toBe('none')
+  } finally {
+    await rm(workA, { recursive: true, force: true }).catch(() => {})
+    await rm(workB, { recursive: true, force: true }).catch(() => {})
+  }
+})

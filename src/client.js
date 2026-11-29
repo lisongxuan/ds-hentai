@@ -464,6 +464,38 @@ function markChromeFlags(sidebarOn, composerMode) {
   markRightSidebarFlag();
 }
 
+// DSH >= 0.2.3 exposes host pages (Plugins, Workspaces, Automation tasks, …)
+// that replace the conversation surface instead of mounting it. The skin's
+// session-only chrome (composer dock, status footer) must not paint over those
+// pages, so flag the state whenever no conversation surface is mounted while
+// the overlay itself is in session view. Debounced by the caller: switching
+// Sessions briefly unmounts the content, and a flash of hidden chrome would be
+// worse than one stale frame.
+const NATIVE_PAGE_ATTR = 'data-dsh-exhentai-native-page';
+// True while the host shows a global central panel (Plugins, Workspaces,
+// Automation tasks, …) instead of the Conversation. Driven only by
+// `ctx.layout.panelInfo`: hosts without that observable keep their previous
+// chrome behaviour, so no older version can lose its composer to a DOM guess.
+let hostPanelActive = false;
+function syncNativePageFlag() {
+  if (!document.body) return;
+  const hostPage = document.body.getAttribute('data-dsh-exhentai-view') === 'session' && hostPanelActive;
+  if (hostPage) document.body.setAttribute(NATIVE_PAGE_ATTR, 'true');
+  else document.body.removeAttribute(NATIVE_PAGE_ATTR);
+}
+
+// The layout service is optional: older hosts may not provide it. `reflect.get`
+// reads without declaring a hard Cordis injection, so the skin still loads on
+// those hosts and simply leaves the chrome as it was.
+function readLayoutPanelInfo(ctx) {
+  try {
+    const layout = ctx && ctx.reflect && typeof ctx.reflect.get === 'function' ? ctx.reflect.get('layout') : null;
+    return layout && layout.panelInfo ? layout.panelInfo : null;
+  } catch {
+    return null;
+  }
+}
+
 function h(type, props) {
   return React.createElement(type, props, ...Array.prototype.slice.call(arguments, 2));
 }
@@ -2562,8 +2594,10 @@ function ChromeShell(props) {
     if (document.body) {
       document.body.setAttribute('data-dsh-exhentai-view', surface);
       markChromeFlags(nativeSidebar, composerMode);
+      syncNativePageFlag();
     }
   }, [view, nativeSidebar, composerMode]);
+
 
   React.useEffect(() => {
     if (view === 'settings') return undefined;
@@ -3352,6 +3386,7 @@ function apply(ctx) {
       document.body.removeAttribute('data-dsh-exhentai-view');
       document.body.removeAttribute('data-dsh-exhentai-sidebar');
       document.body.removeAttribute('data-dsh-exhentai-composer');
+      document.body.removeAttribute(NATIVE_PAGE_ATTR);
       document.documentElement.removeAttribute('data-dsh-exhentai-installed');
       subscribers.clear();
       chipsSubscribers.clear();
@@ -3481,6 +3516,36 @@ function apply(ctx) {
     }, ChromeOverlay));
   } catch {
     // ui-layout may not declare shell.overlay on older baselines; CSS + settings remain.
+  }
+
+  // Track native central panels so the session chrome can step aside (see
+  // syncNativePageFlag). The view effect re-syncs on overlay navigation, and
+  // the panel subscription covers panels opening and closing in place.
+  const panelInfo = readLayoutPanelInfo(ctx);
+  let stopPanelInfo = null;
+  if (panelInfo && typeof panelInfo.subscribe === 'function') {
+    const readPanel = () => {
+      try { hostPanelActive = Boolean(panelInfo.getSnapshot && panelInfo.getSnapshot().activePanelId); } catch { hostPanelActive = false; }
+      syncNativePageFlag();
+    };
+    try {
+      readPanel();
+      stopPanelInfo = panelInfo.subscribe(readPanel);
+    } catch {
+      stopPanelInfo = null;
+    }
+  }
+  if (typeof ctx.effect === 'function') {
+    try {
+      ctx.effect(() => () => {
+        if (typeof stopPanelInfo === 'function') stopPanelInfo();
+        stopPanelInfo = null;
+        hostPanelActive = false;
+      }, 'ds-hentai: native page tracking');
+    } catch {
+      // Older Cordis versions may not accept this effect shape; the
+      // subscription simply lives as long as the plugin then.
+    }
   }
 
   if (restoreOnBoot) setEnabled(true);

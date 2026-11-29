@@ -255,6 +255,19 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhe
   justify-self: center;
 }
 
+/* Host pages (Plugins, Workspaces, Automation tasks, …) replace the
+   conversation surface instead of mounting one. Keep the gallery nav and the
+   shell treatment, but hide the session-only composer dock and status footer so
+   they cannot paint over native content, and drop the body padding that
+   reserved space for them. */
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-composer,
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-dp {
+  display: none !important;
+}
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"]:has(.dsh-ex-chrome) {
+  padding-bottom: 0 !important;
+}
+
 /* Hide native composer dock when the skin composer is active. Without
    shell.overlay there is no skin dock — leave the native composer visible. */
 body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome)[data-dsh-exhentai-composer="skin"] [class*="_composerSeat"] {
