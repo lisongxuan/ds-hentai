@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.4
+
+- **The native left sidebar is shown by default.** Session view now keeps DSH's
+  native session sidebar visible instead of hiding it, matching the standard DSH
+  layout. Front Page and Settings still hide it through the existing
+  `data-dsh-exhentai-view` CSS rule, the Settings → General row keeps its
+  Show/Hide pair, and a stored `ds-hentai:native-sidebar=off` choice is still
+  honoured, so anyone who prefers the Front Page table can turn it off. The
+  default is read in one place (`readNativeSidebar()`) with matching fallbacks in
+  the settings panel and overlay store; settings copy, READMEs and ARCHITECTURE
+  note the new default.
+- **Demo previews no longer squeeze the conversation column.** The static demo
+  host now mirrors DSH's AppFrame: the sidebar/center drag handle is an
+  absolutely positioned strip instead of an unstyled grid child (which took the
+  `1fr` track and pushed the conversation into the details column whenever the
+  native sidebar was shown), and the details track defaults to width 0 with
+  `overflow: hidden`, matching DSH's collapsed details column. This bug lived in
+  `demo-src/` only — the published `lib/client.js` bundle and real DSH layouts
+  were never affected.
+- **`npm run capture` works again.** The demo models a fresh DSH profile with no
+  active session, so the capture script opens the first native sidebar row before
+  shooting; `docs/preview-*.png` are regenerated (the session and right-sidebar
+  shots now show the default left sidebar, and the settings shot shows Show
+  selected).
+- **Verification.** L1 passes 24/24 with the new `sidebarOn` default assertion,
+  the demo build/check pass, and a Playwright probe on the local demo confirms
+  the session column takes the full remaining width (`240px | 1fr | 0`) with the
+  sidebar shown.
+
 ## 0.7.3
 
 - **Gallery rows open their conversation again.** The skin's Front Page rows
