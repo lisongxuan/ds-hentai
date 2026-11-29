@@ -33,6 +33,14 @@ await page.goto(url, { waitUntil: 'networkidle' })
 await page.locator('.dsh-ex-chrome').waitFor({ state: 'visible' })
 await page.addStyleTag({ content: hideDemoBanner })
 
+// The demo matches a fresh DSH profile: no session is active on boot, so the
+// conversation surface stays empty until one is opened. Open the first native
+// sidebar row (the normal fresh-profile path) so the session shot has content.
+if (!(await page.locator('.dshDemo_thread').isVisible().catch(() => false))) {
+  await page.locator('.dshDemo_sessionRow').first().click()
+  await page.locator('.dshDemo_thread').waitFor({ state: 'visible' })
+}
+
 await page.locator('.dsh-ex-composer').waitFor({ state: 'visible' })
 await page.locator('.dshDemo_thread').waitFor({ state: 'visible' })
 await page.waitForTimeout(400)

@@ -35,9 +35,11 @@ body.dsh-ex-demo[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) {
 .dshDemo_frame {
   position: relative;
   display: grid;
-  /* The native DSH right panel overlays the frame instead of pushing the
-     center column. Keep the fake host's grid stable in both states. */
-  grid-template-columns: 240px minmax(0, 1fr) 220px 0;
+  /* Mirrors DSH's AppFrame: sidebar | center | details. The details column is
+     collapsed to 0 by default (DSH keeps the subtree mounted at zero width),
+     and the fake right sidebar is an absolutely positioned overlay that never
+     pushes the center column. */
+  grid-template-columns: 240px minmax(0, 1fr) 0 0;
   min-height: 100vh;
   background: var(--dsw-alias-bg-base, #34353b);
 }
@@ -48,7 +50,7 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
 }
 
 .dshDemo_frame.dshDemo_rightOpen {
-  grid-template-columns: 240px minmax(0, 1fr) 220px 0;
+  grid-template-columns: 240px minmax(0, 1fr) 0 0;
 }
 
 .dshDemo_sidebarCol {
@@ -169,7 +171,23 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
   cursor: pointer;
 }
 
+/* Mirrors DSH's drag handle: an absolutely positioned 8px hit strip on the
+   sidebar/center border, not a grid item (a grid child here would swallow the
+   flexible center column whenever the skin shows the native sidebar). The demo
+   has no resize logic, so it is decorative only. */
+.dshDemo_handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 240px;
+  width: 8px;
+  margin-left: -4px;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .dshDemo_detailsCol {
+  overflow: hidden;
   padding: 12px;
   background: #4f535b;
   border-left: 1px solid #000;
