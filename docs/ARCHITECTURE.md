@@ -116,7 +116,7 @@ Browser `localStorage` keys:
 - `ds-hentai:mode` (`minimal` | `compact` | `extended` | `thumbnail`)
 - `ds-hentai:favs` (JSON array of session ids)
 - `ds-hentai:model` / `ds-hentai:region` / `ds-hentai:cats` (chrome filters)
-- `ds-hentai:native-sidebar=on|off` (session-view native sidebar)
+- `ds-hentai:native-sidebar=on|off` (session-view native sidebar; default `on` when the key is absent)
 - `ds-hentai:native-right-sidebar=on|off` (native right sidebar and its opener;
   default `on` when the key is absent)
 - `ds-hentai:composer=skin|native` (mutually exclusive composer chrome)

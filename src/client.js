@@ -83,7 +83,7 @@ const SETTINGS_ZH = Object.freeze({
   'chips.enable': '启用分类彩色标签',
   'chips.hint': '会话标签上的分类彩条可关闭，画廊会改成统一灰色。',
   'sidebar.title': '原生侧边栏',
-  'sidebar.desc': '会话页是否显示 DSH 左侧会话栏。关闭后用 Front Page 表切换会话。',
+  'sidebar.desc': '会话页是否显示 DSH 左侧会话栏（默认显示）。关闭后用 Front Page 表切换会话。',
   'sidebar.hint': '在 Chat / Trajectory 旁显示原生会话侧边栏。',
   'sidebar.show': '显示',
   'sidebar.hide': '隐藏',
@@ -139,7 +139,7 @@ const SETTINGS_EN = Object.freeze({
   'chips.enable': 'Enable colored category chips',
   'chips.hint': 'Category color chips on session tags can be turned off if you prefer a uniform gray gallery.',
   'sidebar.title': 'Native sidebar',
-  'sidebar.desc': 'Show the DSH session sidebar on the session page. Off uses the Front Page table to switch sessions.',
+  'sidebar.desc': 'Show the DSH session sidebar on the session page (on by default). Off uses the Front Page table to switch sessions.',
   'sidebar.hint': 'Show the native session sidebar next to Chat / Trajectory.',
   'sidebar.show': 'Show',
   'sidebar.hide': 'Hide',
@@ -421,7 +421,11 @@ function readCats() {
   return Array.isArray(value) && value.length > 0 ? value.map(String) : CATEGORIES.map((item) => item.id);
 }
 function writeCats(ids) { writeJson(CATS_KEY, ids); }
-function readNativeSidebar() { return readFlag(SIDEBAR_KEY, false); }
+// The native left sidebar is shown by default, matching DSH: the gallery
+// chrome still paints on top of it, and Front Page / Settings hide it through
+// the `data-dsh-exhentai-view` CSS rule. Users who prefer the Front Page table
+// can switch it off in Settings; the stored key keeps their choice.
+function readNativeSidebar() { return readFlag(SIDEBAR_KEY, true); }
 function writeNativeSidebar(enabled) { writeFlag(SIDEBAR_KEY, enabled); }
 // The right sidebar (工作区文件 / 新建终端 panes) is shown by default, matching DSH.
 // Turning it off hides the sidebar's only DSH-shipped entry point: DSH keeps an
@@ -1626,7 +1630,7 @@ function SettingsRow({
   const [enabled, setLocalEnabled] = React.useState(getEnabled());
   const [chips, setLocalChips] = React.useState(getChips());
   const [mode, setLocalMode] = React.useState(getMode());
-  const [nativeSidebar, setLocalSidebar] = React.useState(typeof getNativeSidebar === 'function' ? getNativeSidebar() : false);
+  const [nativeSidebar, setLocalSidebar] = React.useState(typeof getNativeSidebar === 'function' ? getNativeSidebar() : true);
   const [nativeRightBar, setLocalRightBar] = React.useState(readNativeRightSidebar());
   const [composerMode, setLocalComposer] = React.useState(typeof getComposerMode === 'function' ? getComposerMode() : 'skin');
   const [, setLocaleRev] = React.useState(0);
@@ -2514,7 +2518,7 @@ function ChromeShell(props) {
   const favs = useStore(host.getFavs, host.subscribeFavs, []);
   const chipsEnabled = useStore(host.getChips, host.subscribeChips, true);
   const cats = useStore(host.getCats, host.subscribeCats, CATEGORIES.map((item) => item.id));
-  const nativeSidebar = useStore(host.getNativeSidebar, host.subscribeNativeSidebar, false);
+  const nativeSidebar = useStore(host.getNativeSidebar, host.subscribeNativeSidebar, true);
   const composerMode = useStore(host.getComposerMode, host.subscribeComposerMode, 'skin');
   const appearance = useStore(host.getAppearance, host.subscribeAppearance, 'system');
   const localeRev = useStore(host.getLocaleRev, host.subscribeLocale, 0);

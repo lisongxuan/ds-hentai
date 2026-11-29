@@ -111,7 +111,8 @@
     "style": "style[data-plugin=\"ds-hentai\"]",
     "chipsOn": "body[data-dsh-exhentai-chips=\"on\"]",
     "composerSkin": "body[data-dsh-exhentai-composer=\"skin\"]",
-    "sidebarOff": "body[data-dsh-exhentai-sidebar=\"off\"]"
+    "sidebarOff": "body[data-dsh-exhentai-sidebar=\"off\"]",
+    "sidebarOn": "body[data-dsh-exhentai-sidebar=\"on\"]"
   },
   "theme": {
     "id": "dsh-exhentai",

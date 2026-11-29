@@ -38,7 +38,7 @@ npx @deepseek-ai/dsh plugin --profile web add github:<owner>/ds-hentai
 在 **Settings → General**，或顶部导航 **Settings** 里改。文案跟随宿主界面语言（`zh` / `en`）：
 
 - **启用皮肤 / 系统外观** —— 总开关。关掉即回到切换前的 DSH 外观。
-- **原生侧边栏** —— 会话页要不要显示左侧会话栏。隐藏后从 Front Page 点进会话。
+- **原生侧边栏** —— 会话页要不要显示左侧会话栏（默认显示）。隐藏后从 Front Page 点进会话。
 - **原生右侧边栏** —— 默认显示。关掉后隐藏侧边栏的入口，空的「开始」面板就不会自己冒出来。
 - **对话输入框** —— 皮肤输入框和原生输入框二选一。
 - **Front Page 显示模式** —— 会话列表怎么排。Front Page 底栏下拉也可以改。

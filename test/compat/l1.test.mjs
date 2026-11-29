@@ -67,7 +67,8 @@ test('full-rc6 registers theme, settings, overlay, locale, and markers', async (
     assert.ok(document.querySelector(sel('style')))
     assert.ok(document.body.matches(sel('chipsOn')))
     assert.ok(document.body.matches(sel('composerSkin')))
-    assert.ok(document.body.matches(sel('sidebarOff')))
+    // Native left sidebar is shown by default (was hidden before 0.7.4-dev)
+    assert.ok(document.body.matches(sel('sidebarOn')))
 
     const listed = overlay.hooks.native.listSessions()
     assert.ok(Array.isArray(listed) && listed.some((item) => item.id === 's1'))
