@@ -969,6 +969,31 @@ function currentIdFrom(snap, sessions) {
 }
 
 function createNativeBridge(ctx) {
+  let fileReferencesApi = null;
+  let sessionReferencesApi = null;
+  let commandsApi = null;
+  let skillsApi = null;
+  try {
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['remote.fileReferences'], (child) => {
+        try { fileReferencesApi = child['remote.fileReferences'] || null; } catch { fileReferencesApi = null; }
+      });
+      ctx.inject(['remote.sessionReferenceResolver'], (child) => {
+        try { sessionReferencesApi = child['remote.sessionReferenceResolver'] || null; } catch { sessionReferencesApi = null; }
+      });
+      ctx.inject(['remote.commands'], (child) => {
+        try { commandsApi = child['remote.commands'] || null; } catch { commandsApi = null; }
+      });
+      ctx.inject(['remote.skills'], (child) => {
+        try { skillsApi = child['remote.skills'] || null; } catch { skillsApi = null; }
+      });
+    }
+  } catch {
+    fileReferencesApi = null;
+    sessionReferencesApi = null;
+    commandsApi = null;
+    skillsApi = null;
+  }
   const serviceOf = (name, fallback) => {
     try {
       if (typeof ctx.get === 'function') {
@@ -1358,6 +1383,165 @@ function createNativeBridge(ctx) {
     } catch {}
     return null;
   };
+  const sessionScopeOf = (sessionId) => {
+    try {
+      const sessions = sessionsOf();
+      if (sessions && typeof sessions.scope === 'function') return sessions.scope(sessionId);
+    } catch {}
+    return null;
+  };
+  const sessionInputOf = (sessionId) => {
+    try {
+      const conversation = conversationOf();
+      const sessions = sessionsOf();
+      const binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(sessionId) : null;
+      const actx = binding && binding.ctx;
+      if (conversation && conversation.input && actx && typeof conversation.input.for === 'function') {
+        return conversation.input.for(actx);
+      }
+    } catch {}
+    return null;
+  };
+  const queueMessageText = (message) => {
+    try {
+      const content = message && Array.isArray(message.content) ? message.content : [];
+      return content.map((part) => (part && part.type === 'text' ? String(part.text || '') : '')).join(' ').trim();
+    } catch {
+      return '';
+    }
+  };
+  const readQueue = (sessionId) => {
+    try {
+      const input = sessionInputOf(sessionId);
+      const state = input && input.state && typeof input.state.getSnapshot === 'function' ? input.state.getSnapshot() : null;
+      const rows = state && Array.isArray(state.queue) ? state.queue : [];
+      return rows.map((message) => ({ id: String(message.id || ''), text: queueMessageText(message) }))
+        .filter((row) => row.id !== '');
+    } catch {
+      return [];
+    }
+  };
+  const subscribeQueue = (sessionId, listener) => {
+    try {
+      const input = sessionInputOf(sessionId);
+      if (input && input.state && typeof input.state.subscribe === 'function') {
+        return input.state.subscribe(() => { try { listener(); } catch {} });
+      }
+    } catch {}
+    return null;
+  };
+  const updateQueue = async (sessionId, itemId, action) => {
+    try {
+      const scoped = sessionScopeOf(sessionId);
+      if (!scoped || !scoped.conversation || typeof scoped.conversation.updateQueue !== 'function') return false;
+      await scoped.conversation.updateQueue(itemId, action);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const findStopControl = () => Array.prototype.slice.call(document.querySelectorAll('button, [role="button"]'))
+    .find((node) => !node.closest('.dsh-ex-chrome') && /^(stop generating|stop|停止生成)$/i.test(`${nodeName(node)} ${nodeText(node)}`.trim()));
+  const isRunning = (sessionId) => {
+    try {
+      const session = sessionFace(sessionId);
+      const snapshot = session && typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
+      if (snapshot && typeof snapshot.running === 'boolean') return snapshot.running;
+    } catch {}
+    return Boolean(findStopControl());
+  };
+  const stopGeneration = async (sessionId) => {
+    try {
+      const scoped = sessionScopeOf(sessionId);
+      if (scoped && scoped.conversation && typeof scoped.conversation.cancel === 'function') {
+        await scoped.conversation.cancel();
+        return true;
+      }
+    } catch {}
+    const stop = findStopControl();
+    if (stop) { stop.click(); return true; }
+    return false;
+  };
+  const readDraftImages = (sessionId) => {
+    try {
+      const input = sessionInputOf(sessionId);
+      const state = input && input.state && typeof input.state.getSnapshot === 'function' ? input.state.getSnapshot() : null;
+      const ids = state && Array.isArray(state.attachmentIds) ? state.attachmentIds : [];
+      if (!ids.length) return [];
+      const conversation = conversationOf();
+      if (conversation && typeof conversation.draftImages === 'function') {
+        return conversation.draftImages(ids).map((item) => ({
+          id: String(item.id || ''),
+          name: (item.file && item.file.name) || item.name || String(item.id || ''),
+          previewUrl: item.previewUrl || null
+        })).filter((item) => item.id !== '');
+      }
+      return ids.map((id) => ({ id: String(id), name: String(id), previewUrl: null }));
+    } catch {
+      return [];
+    }
+  };
+  const removeDraftImage = (sessionId, id) => {
+    try {
+      const input = sessionInputOf(sessionId);
+      return Boolean(input && typeof input.removeAttachment === 'function' && input.removeAttachment(id));
+    } catch {
+      return false;
+    }
+  };
+  const listReferences = async (sessionId, query) => {
+    const files = [];
+    const sessions = [];
+    try {
+      if (fileReferencesApi && typeof fileReferencesApi.list === 'function') {
+        const result = await fileReferencesApi.list(sessionId, String(query || ''));
+        if (result && result.ok === true && Array.isArray(result.value)) files.push(...result.value);
+      }
+    } catch {}
+    try {
+      if (sessionReferencesApi && typeof sessionReferencesApi.candidates === 'function') {
+        const result = await sessionReferencesApi.candidates(sessionId, String(query || ''));
+        if (result && result.ok === true && Array.isArray(result.value)) sessions.push(...result.value);
+      }
+    } catch {}
+    return { files, sessions };
+  };
+  const listCommands = async (sessionId) => {
+    try {
+      if (!commandsApi || typeof commandsApi.list !== 'function') return null;
+      const result = await commandsApi.list(sessionId);
+      if (!result || result.ok !== true || !Array.isArray(result.value)) return null;
+      return result.value;
+    } catch {
+      return null;
+    }
+  };
+  const listSkills = async (sessionId) => {
+    try {
+      if (!skillsApi || typeof skillsApi.list !== 'function') return null;
+      const result = await skillsApi.list({ sessionId });
+      if (result && result.ok === true) {
+        if (Array.isArray(result.value)) return result.value;
+        if (result.value && Array.isArray(result.value.skills)) return result.value.skills;
+      }
+      if (Array.isArray(result)) return result;
+      return null;
+    } catch {
+      return null;
+    }
+  };
+  const listHostUtilities = () => {
+    try {
+      return Array.prototype.slice.call(document.querySelectorAll('[class*="_headerUtilities"] button, [data-conversation-header-utilities] button, [class*="_headerCorner"] button'))
+        .filter((node) => !node.closest('.dsh-ex-chrome'))
+        .map((node) => ({ label: nodeName(node) || nodeText(node) || node.getAttribute('title') || 'Host action', node }))
+        .filter((item) => item.label && !/right sidebar/i.test(item.label))
+        .filter((item, index, all) => all.findIndex((other) => other.label === item.label) === index)
+        .map((item) => ({ label: item.label, click: () => item.node.click() }));
+    } catch {
+      return [];
+    }
+  };
   const readProjection = (sessionId, key) => {
     try {
       const session = sessionFace(sessionId);
@@ -1676,7 +1860,9 @@ function createNativeBridge(ctx) {
     renameSession, forkSession, archiveSession, listWorkspaces, listModels, selectModel,
     readPermissions, setPermission, listDraftFiles, runCommand, openSessionLog,
     readPreset, listPresets, selectPreset, readSessionStats,
-    listLocales, readLocale, setLocale, openConfigFile, listPlugins, clickVoiceInput
+    listLocales, readLocale, setLocale, openConfigFile, listPlugins, clickVoiceInput,
+    readQueue, subscribeQueue, updateQueue, isRunning, stopGeneration,
+    readDraftImages, removeDraftImage, listReferences, listCommands, listSkills, listHostUtilities
   };
 }
 
@@ -1985,28 +2171,114 @@ function SessionTable({ sessions, currentId, mode, onOpen, onFav, favs, showActi
   );
 }
 
-function FileSearchPanel({ native, sessionId, note, onNote, draftFiles, onDraftFiles }) {
-  const names = Array.isArray(draftFiles) ? draftFiles : [];
+function FileSearchPanel({ native, sessionId, note, onNote, draftImages, onRefreshImages, onAttach }) {
+  const images = Array.isArray(draftImages) ? draftImages : [];
   return h('div', { className: 'dsh-ex-files' },
-    h('p', null, 'File Search — attach a local image to the next prompt.'),
-    h('input', {
-      type: 'file',
-      multiple: true,
-      accept: 'image/*',
-      'aria-label': 'Attach files',
-      onChange: (event) => {
-        const files = event.target.files;
-        const picked = Array.prototype.map.call(files || [], (file) => file.name).join(', ');
-        const ok = native.attachFiles(files, sessionId);
-        if (onNote) onNote(ok ? (picked ? `Attached: ${picked}` : 'Attached.') : (picked ? `Could not attach ${picked}` : 'Could not attach files.'));
-        if (onDraftFiles && typeof native.listDraftFiles === 'function') {
-          onDraftFiles(native.listDraftFiles(sessionId) || []);
+    h('p', null, 'Attachments — choose or paste images into the next prompt.'),
+    h('label', { className: 'dsh-ex-attach-button' },
+      'Choose files',
+      h('input', {
+        type: 'file',
+        multiple: true,
+        accept: 'image/*',
+        'aria-label': 'Attach files',
+        onChange: (event) => {
+          const files = event.target.files;
+          const picked = Array.prototype.map.call(files || [], (file) => file.name).join(', ');
+          const ok = onAttach(files);
+          if (onNote) onNote(ok ? (picked ? `Attached: ${picked}` : 'Attached.') : (picked ? `Could not attach ${picked}` : 'Could not attach files.'));
+          if (onRefreshImages) onRefreshImages();
+          event.target.value = '';
         }
-        event.target.value = '';
-      }
-    }),
-    names.length ? h('p', null, 'Queued: ', names.join(', ')) : null,
+      })
+    ),
+    images.length
+      ? h('div', { className: 'dsh-ex-attach-grid' }, images.map((item) => h('div', { key: item.id, className: 'dsh-ex-attach' },
+          item.previewUrl ? h('img', { src: item.previewUrl, alt: item.name }) : h('span', { className: 'dsh-ex-attach-art', 'aria-hidden': 'true' }),
+          h('span', { className: 'dsh-ex-attach-name', title: item.name }, item.name),
+          h('button', {
+            type: 'button',
+            className: 'dsh-ex-text',
+            onClick: () => {
+              try { native.removeDraftImage(sessionId, item.id); } catch {}
+              if (onRefreshImages) onRefreshImages();
+            }
+          }, 'Remove')
+        )))
+      : h('p', { className: 'dsh-ex-dim' }, 'No attachments yet.'),
     note ? h('p', { className: 'dsh-ex-dim' }, note) : null
+  );
+}
+
+function QueuePanel({ native, sessionId, queue, running }) {
+  const rows = Array.isArray(queue) ? queue : [];
+  const act = (itemId, action) => {
+    try { native.updateQueue(sessionId, itemId, action); } catch {}
+  };
+  return h('div', { className: 'dsh-ex-adv dsh-ex-queue' },
+    h('p', null, 'Queued messages'),
+    rows.length === 0
+      ? h('p', { className: 'dsh-ex-dim' }, 'No queued messages.')
+      : rows.map((row) => h('div', { key: row.id, className: 'dsh-ex-queue-row' },
+          h('span', { className: 'dsh-ex-queue-text' }, row.text || '(empty message)'),
+          running ? h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => act(row.id, { kind: 'steer' }) }, 'Steer') : null,
+          h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => act(row.id, { kind: 'remove' }) }, 'Remove')
+        )),
+    h('p', { className: 'dsh-ex-dim' }, 'Queued items are delivered after the current turn; Steer merges them into the running turn.')
+  );
+}
+
+function ReferencesPanel({ references, refQuery, setRefQuery, onPick }) {
+  const state = references || { status: 'idle', files: [], sessions: [] };
+  const files = Array.isArray(state.files) ? state.files : [];
+  const sessions = Array.isArray(state.sessions) ? state.sessions : [];
+  const status = state.status || 'idle';
+  return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
+    h('p', null, 'File and session references'),
+    h('input', {
+      type: 'text',
+      className: 'dsh-ex-search-input',
+      value: refQuery || '',
+      placeholder: 'Filter files or sessions…',
+      'aria-label': 'Reference query',
+      onChange: (event) => setRefQuery(event.target.value)
+    }),
+    status === 'loading' ? h('p', { className: 'dsh-ex-dim' }, 'Loading references…') : null,
+    status === 'unavailable'
+      ? h('p', { className: 'dsh-ex-dim' }, 'File/session references are unavailable on this host.')
+      : null,
+    files.length ? h('p', null, 'Files') : null,
+    files.slice(0, 20).map((item, index) => h('button', {
+      key: `file-${index}-${item.path}`,
+      type: 'button',
+      className: 'dsh-ex-plugin-row',
+      onClick: () => onPick('file', item)
+    }, h('span', { className: 'dsh-ex-plugin-title' }, item.path), h('span', { className: 'dsh-ex-plugin-name' }, item.kind))),
+    sessions.length ? h('p', null, 'Sessions') : null,
+    sessions.slice(0, 10).map((item, index) => h('button', {
+      key: `session-${index}-${item.sessionId || item.mention || item.label}`,
+      type: 'button',
+      className: 'dsh-ex-plugin-row',
+      onClick: () => onPick('session', item)
+    }, h('span', { className: 'dsh-ex-plugin-title' }, item.displayTitle || item.label || item.sessionId), h('span', { className: 'dsh-ex-plugin-name' }, item.sessionId || ''))),
+    status === 'ready' && files.length === 0 && sessions.length === 0
+      ? h('p', { className: 'dsh-ex-dim' }, 'No matching files or sessions.')
+      : null
+  );
+}
+
+function HostUtilitiesPanel({ hostUtilities }) {
+  const rows = Array.isArray(hostUtilities) ? hostUtilities : [];
+  return h('div', { className: 'dsh-ex-adv dsh-ex-host-utils' },
+    h('p', null, 'Host panels'),
+    rows.length === 0
+      ? h('p', { className: 'dsh-ex-dim' }, 'No additional host utilities are mounted for this session.')
+      : rows.map((item, index) => h('button', {
+          key: `${item.label}-${index}`,
+          type: 'button',
+          className: 'dsh-ex-plugin-row',
+          onClick: () => { try { item.click(); } catch {} }
+        }, h('span', { className: 'dsh-ex-plugin-title' }, item.label)))
   );
 }
 
@@ -2109,28 +2381,62 @@ function EffortPanel({ sessionId, modelDir, onSelectEffort }) {
   );
 }
 
-function CommandsPanel({ native, sessionId, setOpenOpt }) {
-  const run = (item) => {
-    if (item.id === 'model') { setOpenOpt('model'); return; }
-    if (item.id === 'permission') { setOpenOpt('access'); return; }
-    if (item.id === 'export' && typeof native.openSessionLog === 'function') {
+function CommandsPanel({ native, sessionId, setOpenOpt, onInsertText }) {
+  const [commands, setCommands] = React.useState(null);
+  const [skills, setSkills] = React.useState(null);
+  React.useEffect(() => {
+    let alive = true;
+    if (!sessionId) return undefined;
+    try {
+      Promise.resolve(native.listCommands && native.listCommands(sessionId))
+        .then((value) => { if (alive) setCommands(Array.isArray(value) ? value : null); })
+        .catch(() => {});
+      Promise.resolve(native.listSkills && native.listSkills(sessionId))
+        .then((value) => { if (alive) setSkills(Array.isArray(value) ? value : null); })
+        .catch(() => {});
+    } catch {}
+    return () => { alive = false; };
+  }, [native, sessionId]);
+  const insert = (name) => {
+    const text = `/${name} `;
+    if (typeof onInsertText === 'function') onInsertText(text);
+    else if (typeof native.runCommand === 'function') native.runCommand(sessionId, `/${name}`);
+  };
+  const run = (name, hasInput) => {
+    if (name === 'model') { setOpenOpt('model'); return; }
+    if (name === 'permission') { setOpenOpt('access'); return; }
+    if (name === 'export' && typeof native.openSessionLog === 'function') {
       native.openSessionLog();
       return;
     }
-    if (typeof native.runCommand === 'function') native.runCommand(sessionId, `/${item.id}`);
+    if (hasInput) { insert(name); return; }
+    if (typeof native.runCommand === 'function') native.runCommand(sessionId, `/${name}`);
+    else insert(name);
   };
+  const dynamic = Array.isArray(commands) && commands.length > 0 ? commands : null;
+  const rows = (dynamic || SLASH_COMMANDS).map((item) => ({
+    name: item.name || item.id,
+    description: item.description || item.hint || '',
+    hasInput: Boolean(item.input)
+  }));
+  const skillRows = Array.isArray(skills) ? skills : [];
   return h('div', { className: 'dsh-ex-adv' },
     h('p', null, 'Commands'),
-    SLASH_COMMANDS.map((item) => h('p', { key: item.id },
-      h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => run(item) }, item.id),
-      ' — ', item.hint
+    rows.map((item) => h('p', { key: item.name },
+      h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => run(item.name, item.hasInput) }, item.name),
+      ' — ', item.description
+    )),
+    skillRows.length ? h('p', null, 'Skills') : null,
+    skillRows.map((item) => h('p', { key: `skill-${item.name}` },
+      h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => insert(item.name) }, item.name),
+      ' — ', item.description || ''
     ))
   );
 }
 
 function OptionLinks({ items }) {
   const nodes = [];
-  items.forEach((item, index) => {
+  (Array.isArray(items) ? items : []).filter(Boolean).forEach((item, index) => {
     if (index) nodes.push(' ');
     nodes.push('[');
     nodes.push(h('button', { key: item.id, type: 'button', onClick: item.onClick }, item.label));
@@ -2201,6 +2507,9 @@ function OpenOptionPanel(props) {
   if (which === 'commands') return h(CommandsPanel, props);
   if (which === 'files') return h(FileSearchPanel, props);
   if (which === 'mention') return h(MentionPanel, props);
+  if (which === 'queue') return h(QueuePanel, props);
+  if (which === 'references') return h(ReferencesPanel, Object.assign({}, props, { onPick: props.onPickReference }));
+  if (which === 'host') return h(HostUtilitiesPanel, props);
   return null;
 }
 
@@ -2513,9 +2822,9 @@ function ComposerDock({
       })
       .catch(() => setPluginState({ status: 'unavailable', items: [] }));
   };
-  const insertMention = (bundle) => {
-    if (!bundle || !bundle.name) return;
-    const mention = pluginMention(bundle.name, pluginLabel(bundle) || bundle.name);
+  const insertText = (text) => {
+    const value = String(text || '');
+    if (!value) return;
     const element = inputRef.current;
     const start = element && typeof element.selectionStart === 'number' ? element.selectionStart : query.length;
     const end = element && typeof element.selectionEnd === 'number' ? element.selectionEnd : start;
@@ -2523,15 +2832,86 @@ function ComposerDock({
     const after = query.slice(end);
     const lead = before && !/\s$/.test(before) ? ' ' : '';
     const trail = after && !/^\s/.test(after) ? ' ' : '';
-    setQuery(`${before}${lead}${mention}${trail}${after}`);
+    setQuery(`${before}${lead}${value}${trail}${after}`);
     setOpenOpt(null);
     window.requestAnimationFrame(() => {
       try {
         element.focus();
-        const caret = before.length + lead.length + mention.length;
+        const caret = before.length + lead.length + value.length;
         element.setSelectionRange(caret, caret);
       } catch {}
     });
+  };
+  const insertMention = (bundle) => {
+    if (!bundle || !bundle.name) return;
+    insertText(pluginMention(bundle.name, pluginLabel(bundle) || bundle.name));
+  };
+  const [queue, setQueue] = React.useState([]);
+  const [running, setRunning] = React.useState(false);
+  const [draftImages, setDraftImages] = React.useState([]);
+  const [hostUtilities, setHostUtilities] = React.useState([]);
+  React.useEffect(() => {
+    if (!sessionId) {
+      setQueue([]);
+      setRunning(false);
+      setDraftImages([]);
+      return undefined;
+    }
+    const refresh = () => {
+      try { setQueue(Array.isArray(native.readQueue && native.readQueue(sessionId)) ? native.readQueue(sessionId) : []); } catch {}
+      try { setRunning(Boolean(native.isRunning && native.isRunning(sessionId))); } catch {}
+      try { setDraftImages(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
+      try { setHostUtilities(Array.isArray(native.listHostUtilities && native.listHostUtilities()) ? native.listHostUtilities() : []); } catch {}
+    };
+    refresh();
+    let unsubscribe = null;
+    try { unsubscribe = native.subscribeQueue ? native.subscribeQueue(sessionId, refresh) : null; } catch {}
+    const timer = window.setInterval(refresh, 1200);
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+      window.clearInterval(timer);
+    };
+  }, [sessionId, native]);
+  const refreshAttachments = () => {
+    try { setDraftImages(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
+  };
+  const attach = (fileList) => {
+    const ok = native.attachFiles(fileList, sessionId);
+    refreshAttachments();
+    return ok;
+  };
+  const [refQuery, setRefQuery] = React.useState('');
+  const [references, setReferences] = React.useState({ status: 'idle', files: [], sessions: [] });
+  const loadReferences = (value) => {
+    setReferences((current) => ({ ...current, status: 'loading' }));
+    Promise.resolve()
+      .then(() => (typeof native.listReferences === 'function' ? native.listReferences(sessionId, value) : null))
+      .then((result) => {
+        if (!result) { setReferences({ status: 'unavailable', files: [], sessions: [] }); return; }
+        setReferences({ status: 'ready', files: result.files || [], sessions: result.sessions || [] });
+      })
+      .catch(() => setReferences({ status: 'unavailable', files: [], sessions: [] }));
+  };
+  const toggleReferences = () => {
+    const next = openOpt === 'references' ? null : 'references';
+    setOpenOpt(next);
+    if (next) loadReferences(refQuery);
+  };
+  React.useEffect(() => {
+    if (openOpt !== 'references' || !sessionId) return undefined;
+    const timer = window.setTimeout(() => loadReferences(refQuery), 220);
+    return () => window.clearTimeout(timer);
+  }, [refQuery, openOpt, sessionId]);
+  const pickReference = (kind, item) => {
+    if (!item) return;
+    if (kind === 'session') {
+      insertText(item.mention || '');
+      return;
+    }
+    const path = String(item.path || '');
+    if (!path) return;
+    const mention = /[\s"]/u.test(path) ? `@"${path}"` : `@${path}${item.kind === 'directory' ? '/' : ''}`;
+    insertText(mention);
   };
   const useVoice = () => {
     try { if (typeof onSetComposerMode === 'function') onSetComposerMode('native'); } catch {}
@@ -2604,7 +2984,16 @@ function ComposerDock({
           onDrop: (event) => {
             event.preventDefault();
             if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
-              native.attachFiles(event.dataTransfer.files, sessionId);
+              attach(event.dataTransfer.files);
+            }
+          },
+          onPaste: (event) => {
+            const items = event.clipboardData && event.clipboardData.items;
+            if (!items) return;
+            const files = Array.prototype.map.call(items, (item) => (item.kind === 'file' ? item.getAsFile() : null)).filter(Boolean);
+            if (files.length) {
+              event.preventDefault();
+              attach(files);
             }
           }
         }),
@@ -2615,12 +3004,16 @@ function ComposerDock({
         items: [
           { id: 'model', label: optionLinkLabel(openOpt, 'model', 'Model', modelLabel), onClick: () => toggle('model') },
           { id: 'access', label: optionLinkLabel(openOpt, 'access', 'Access', permLabel), onClick: () => toggle('access') },
-          { id: 'files', label: optionLinkLabel(openOpt, 'files', 'Files', (draftFiles || []).length ? `${draftFiles.length} queued` : ''), onClick: () => toggle('files') },
+          { id: 'files', label: optionLinkLabel(openOpt, 'files', 'Files', (draftImages.length || (draftFiles || []).length) ? `${draftImages.length || draftFiles.length} queued` : ''), onClick: () => toggle('files') },
           { id: 'agent', label: optionLinkLabel(openOpt, 'agent', 'Agent', presetLabel), onClick: () => toggle('agent') },
           { id: 'effort', label: optionLinkLabel(openOpt, 'effort', 'Effort', effort), onClick: () => toggle('effort') },
           { id: 'commands', label: optionLinkLabel(openOpt, 'commands', 'Commands', ''), onClick: () => toggle('commands') },
           { id: 'mention', label: optionLinkLabel(openOpt, 'mention', '@ Plugins', ''), onClick: toggleMention },
+          { id: 'references', label: optionLinkLabel(openOpt, 'references', '@ Files', ''), onClick: toggleReferences },
           { id: 'voice', label: 'Voice', onClick: useVoice },
+          queue.length ? { id: 'queue', label: optionLinkLabel(openOpt, 'queue', 'Queue', `${queue.length} pending`), onClick: () => toggle('queue') } : null,
+          running ? { id: 'stop', label: 'Stop', onClick: () => { try { native.stopGeneration(sessionId); } catch {} } } : null,
+          hostUtilities.length ? { id: 'host', label: optionLinkLabel(openOpt, 'host', 'Host', ''), onClick: () => toggle('host') } : null,
           ...(rightPane ? [
             { id: 'wsfiles', label: 'Workspace files', onClick: () => native.openRightPane('files') },
             { id: 'terminal', label: 'New terminal', onClick: () => native.openRightPane('terminal') }
@@ -2632,7 +3025,10 @@ function ComposerDock({
       openOpt, setOpenOpt, native, sessionId, modelDir, onSelectModel, onSelectEffort,
       permState, onSelectPerm, presetLabel,
       note: fileNote, onNote: onFileNote, draftFiles, onDraftFiles,
-      pluginState, onMentionPick: insertMention
+      pluginState, onMentionPick: insertMention,
+      draftImages, onRefreshImages: refreshAttachments, onAttach: attach,
+      queue, running, sessionId, hostUtilities, onInsertText: insertText,
+      references, refQuery, setRefQuery, onPickReference: pickReference
     })
   );
 }

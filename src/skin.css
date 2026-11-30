@@ -1411,6 +1411,76 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
 .dsh-ex-plugin-row:hover { background: rgba(255, 255, 255, 0.07); }
 .dsh-ex-plugin-title { font-size: 10pt; }
 .dsh-ex-plugin-name { color: var(--ex-text-dim, #8f8f8f); font-size: 8.5pt; }
+.dsh-ex-search-input {
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--ex-border-box, #6d6d6d);
+  background: var(--ex-bg-input, #3a3d44);
+  color: var(--ex-text, #f1f1f1);
+  font: inherit;
+  box-sizing: border-box;
+}
+.dsh-ex-attach-button {
+  display: inline-block;
+  margin: 2px 0 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--ex-border-box, #6d6d6d);
+  background: var(--ex-bg-input, #3a3d44);
+  cursor: pointer;
+}
+.dsh-ex-attach-button input[type="file"] { display: none; }
+.dsh-ex-attach-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.dsh-ex-attach {
+  width: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  font-size: 8pt;
+}
+.dsh-ex-attach img,
+.dsh-ex-attach-art {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--ex-border-box, #6d6d6d);
+  background: var(--ex-bg-layer, #40454b);
+}
+.dsh-ex-attach-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-ex-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ex-border-l1, rgba(141, 141, 141, 0.2));
+}
+.dsh-ex-queue-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Message action strips (read aloud, feedback, copy) keep the skin ink rather
+   than the host's default light-theme button colors. */
+body[data-dsh-exhentai-active="true"] [class$="_actions"] button,
+body[data-dsh-exhentai-active="true"] [data-read-aloud] {
+  color: var(--ex-text-dim, #8f8f8f);
+}
+body[data-dsh-exhentai-active="true"] [class$="_actions"] button:hover,
+body[data-dsh-exhentai-active="true"] [data-read-aloud]:hover {
+  color: var(--ex-text, #f1f1f1);
+}
 
 .dsh-ex-empty {
   text-align: center;

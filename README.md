@@ -41,11 +41,12 @@ Labels follow the host interface language (`zh` / `en`).
 - **Enable gallery skin / System appearance** — master switch. Off restores the DSH look you had before.
 - **Native sidebar** — whether the session page shows the left session list (shown by default). When hidden, open sessions from Front Page.
 - **Native right sidebar** — on by default. Off hides the sidebar's opener, so the empty `开始` panel never opens on its own.
-- **Composer** — skin composer or native composer; one at a time. The skin dock
-  has a `@ Plugins` chip that inserts canonical plugin mentions directly and a
-  `Voice` chip that switches to the native composer and opens its microphone
-  control. File/session references and other host-only composer controls remain
-  available in the native composer.
+- **Composer** — skin composer or native composer; one at a time. The dock adds
+  `@ Plugins` for canonical plugin mentions, `@ Files` for file/session
+  references, `Commands` for the live command catalog plus skills, attachment
+  thumbnails with paste/drop, and `Queue`/`Stop` controls when the session is
+  busy. A `Voice` chip opens the native composer's microphone, and a `Host`
+  chip lists any other native session-header utilities.
 - **Front Page display mode** — how the session list is laid out. The Front Page footer dropdown changes the same setting.
 
 | Mode | What you see |
