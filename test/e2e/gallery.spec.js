@@ -211,3 +211,62 @@ test('best-effort chrome: native pages hide the session-only chrome', async ({ p
     await rm(workB, { recursive: true, force: true }).catch(() => {})
   }
 })
+
+
+// 1x1 transparent PNG: the host only accepts real image media for image drafts.
+const PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+)
+
+test('best-effort chrome: Files attaches a real draft image with a thumbnail', async ({ page }) => {
+  test.skip(!expectChrome, 'DSH_E2E_EXPECT_CHROME=0')
+  const pageErrors = []
+  page.on('pageerror', (err) => { pageErrors.push(String(err)) })
+  const work = await mkdtemp(join(tmpdir(), 'ds-hentai-e2e-files-'))
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(catalog.selectors.installed)).toBeAttached({ timeout: 45_000 })
+    await dismissFirstRun(page)
+    await createBlankSession(page, work)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.locator(catalog.selectors.installed)).toBeAttached({ timeout: 45_000 })
+    await dismissFirstRun(page)
+    await page.waitForTimeout(1_500)
+
+    // Open the seeded blank conversation through the gallery (same path the
+    // previous test covers) so the skin composer owns a real session id.
+    await page.locator(catalog.selectors.chrome).getByRole('button', { name: 'Front Page', exact: true }).first().click()
+    const row = page.locator('.dsh-ex-itg tbody tr').filter({ hasText: work.split('/').pop() }).first()
+    await expect(row).toBeVisible({ timeout: 15_000 })
+    await row.click()
+    await expect(page.locator('[data-conversation-content]')).toHaveAttribute(
+      'data-conversation-session',
+      /^session-/,
+      { timeout: 15_000 }
+    )
+
+    // Files panel → choose the image.
+    await page.locator(catalog.selectors.chrome).getByRole('button', { name: /^Files/ }).first().click()
+    const filesPanel = page.locator('.dsh-ex-files')
+    await expect(filesPanel).toBeVisible({ timeout: 10_000 })
+    await filesPanel.locator('input[type="file"]').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: PIXEL_PNG })
+
+    // The attachment must resolve through createDrafts/resolveDraftAttachments:
+    // a real file name and an object-URL preview, not the raw draft uuid.
+    const name = filesPanel.locator('.dsh-ex-attach-name').first()
+    await expect(name).toHaveText('pixel.png', { timeout: 10_000 })
+    const preview = filesPanel.locator('.dsh-ex-attach img').first()
+    await expect(preview).toBeAttached({ timeout: 10_000 })
+    expect(await preview.getAttribute('src')).toMatch(/^blob:/)
+
+    // Remove releases the browser-owned draft and clears the grid.
+    await filesPanel.getByRole('button', { name: 'Remove' }).first().click()
+    await expect(filesPanel.locator('.dsh-ex-attach')).toHaveCount(0, { timeout: 10_000 })
+
+    const pluginErrors = pageErrors.filter((msg) => /ds-hentai|exhentai/i.test(msg))
+    expect(pluginErrors, pluginErrors.join('\n') || 'plugin page errors').toEqual([])
+  } finally {
+    await rm(work, { recursive: true, force: true }).catch(() => {})
+  }
+})

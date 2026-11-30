@@ -7,6 +7,9 @@ import { createMockCtx, THEME_ID } from './mock-ctx.mjs'
 const catalog = await loadCatalog()
 const bundle = await readBundle()
 
+// Cross-realm (vm/jsdom) values serialize to their JSON shape for assertions.
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
 function sel(name) {
   const value = catalog.selectors[name]
   if (!value) throw new Error(`missing selector ${name}`)
@@ -529,4 +532,37 @@ test('gallery selection reports failure when no native row can be found', async 
   assert.equal(overlay.hooks.native.selectSession({ id: 'missing', title: 'Nowhere' }), false)
   harness.disposeEffects()
   world.destroy()
+})
+
+test('attachFiles stages real draft attachments through the composer shell', async () => {
+  await withFace('full-rc6', (session) => {
+    const overlay = session.harness.slot('shell.overlay')
+    const native = overlay.hooks.native
+    const file = new session.win.File(['pixel'], 'pixel.png', { type: 'image/png' })
+    assert.equal(native.attachFiles([file], 's1'), true)
+    assert.deepEqual(plain(session.harness.conversation.createCalls), [
+      { sessionId: 's1', names: ['pixel.png'], uploadImages: true }
+    ])
+    assert.deepEqual(plain(session.harness.conversationShell.addedBatches), [['draft-1']])
+    // Names and previews come from resolveDraftAttachments, not the raw uuid.
+    assert.deepEqual(plain(native.readDraftImages('s1')), [
+      { id: 'draft-1', name: 'pixel.png', previewUrl: 'blob:draft-1', kind: 'image' }
+    ])
+    assert.deepEqual(plain(native.listDraftFiles('s1')), ['pixel.png'])
+    // Removal also releases the browser-owned draft and its object URL.
+    assert.equal(native.removeDraftImage('s1', 'draft-1'), true)
+    assert.deepEqual(plain(session.harness.conversation.releasedIds), ['draft-1'])
+    assert.deepEqual(plain(native.readDraftImages('s1')), [])
+  })
+})
+
+test('attachFiles releases drafts when the composer refuses the attachment', async () => {
+  await withFace('full-rc6', (session) => {
+    const native = session.harness.slot('shell.overlay').hooks.native
+    session.harness.conversationShell.frozen = true
+    const file = new session.win.File(['pixel'], 'pixel.png', { type: 'image/png' })
+    assert.equal(native.attachFiles([file], 's1'), false)
+    assert.deepEqual(plain(session.harness.conversation.releasedBatches), [['draft-1']])
+    assert.deepEqual(plain(session.harness.conversationShell.attachmentIds), [])
+  })
 })

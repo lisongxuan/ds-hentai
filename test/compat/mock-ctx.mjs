@@ -59,6 +59,75 @@ export function createMockCtx(face, win, options = {}) {
   const uiWorkspace = options.uiWorkspace === false
     ? null
     : { openCalls: [], openSession(id) { this.openCalls.push(String(id)) } }
+  // DSH 0.1.x+ conversation draft-attachment face: createDrafts creates runtime
+  // drafts, the per-session shell holds their ids, resolveDraftAttachments maps
+  // them back to descriptors, releaseDraftAttachment(s) drops them.
+  const draftMap = new Map()
+  let draftSeq = 0
+  const conversationShell = {
+    sessionId: null,
+    attachmentIds: [],
+    addedBatches: [],
+    removed: [],
+    frozen: false,
+    state: {
+      getSnapshot() { return { attachmentIds: [...conversationShell.attachmentIds] } },
+      subscribe() { return () => {} }
+    },
+    addAttachments(ids) {
+      if (conversationShell.frozen) return false
+      conversationShell.addedBatches.push(ids.map(String))
+      conversationShell.attachmentIds = [...conversationShell.attachmentIds, ...ids]
+      return true
+    },
+    removeAttachment(id) {
+      const before = conversationShell.attachmentIds.length
+      conversationShell.attachmentIds = conversationShell.attachmentIds.filter((item) => item !== id)
+      if (conversationShell.attachmentIds.length === before) return false
+      conversationShell.removed.push(id)
+      return true
+    }
+  }
+  const conversation = options.conversation === false
+    ? null
+    : {
+        createCalls: [],
+        releasedBatches: [],
+        releasedIds: [],
+        input: {
+          shell(sessionId) {
+            conversationShell.sessionId = String(sessionId)
+            return conversationShell
+          },
+          for() { return conversationShell }
+        },
+        createDrafts(sessionId, files, uploadImages) {
+          conversation.createCalls.push({ sessionId: String(sessionId), names: files.map((file) => file.name), uploadImages })
+          return files.map((file) => {
+            const id = 'draft-' + String(++draftSeq)
+            const image = typeof file.type === 'string' && file.type.startsWith('image/')
+            const draft = {
+              id,
+              kind: image ? 'image' : 'file',
+              file,
+              ...image ? { previewUrl: 'blob:' + id } : {}
+            }
+            draftMap.set(id, draft)
+            return draft
+          })
+        },
+        resolveDraftAttachments(ids) {
+          return ids.map((id) => draftMap.get(id)).filter(Boolean)
+        },
+        releaseDraftAttachments(drafts) {
+          conversation.releasedBatches.push(drafts.map((draft) => draft.id))
+          for (const draft of drafts) draftMap.delete(draft.id)
+        },
+        releaseDraftAttachment(id) {
+          conversation.releasedIds.push(id)
+          draftMap.delete(id)
+        }
+      }
 
   const theme = {
     register(spec) {
@@ -86,6 +155,7 @@ export function createMockCtx(face, win, options = {}) {
     sessions,
     workspaces,
     uiWorkspace,
+    conversation,
     connection,
     layout: {
       open() { return true },
@@ -98,6 +168,7 @@ export function createMockCtx(face, win, options = {}) {
       if (name === 'locale') return locale
       if (name === 'sessions') return sessions
       if (name === 'uiWorkspace') return uiWorkspace
+      if (name === 'conversation') return conversation
       if (name === 'workspaces') return workspaces
       if (name === 'connection') return connection
       return null
@@ -152,6 +223,9 @@ export function createMockCtx(face, win, options = {}) {
     locale,
     sessions,
     uiWorkspace,
+    conversation,
+    conversationShell,
+    draftMap,
     slot(name) {
       return slots.find((item) => item.name === name) || null
     },

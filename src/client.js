@@ -1312,27 +1312,11 @@ function createNativeBridge(ctx) {
   const attachFiles = (fileList, sessionId) => {
     const files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return false;
-    try {
-      const conversation = conversationOf();
-      if (conversation && typeof conversation.createDraftImages === 'function') {
-        const images = conversation.createDraftImages(files);
-        const hub = conversation.input;
-        const sessions = sessionsOf();
-        const id = sessionId || (sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
-          ? currentIdFrom(sessions.list.getSnapshot(), [])
-          : null);
-        const shell = hub && id && typeof hub.shell === 'function' ? hub.shell(id) : null;
-        if (shell && typeof shell.addImages === 'function') {
-          const ids = images.map((image) => image.id);
-          if (!shell.addImages(ids)) {
-            if (typeof conversation.releaseDraftImages === 'function') conversation.releaseDraftImages(images);
-            return false;
-          }
-          return true;
-        }
-        if (typeof conversation.releaseDraftImages === 'function') conversation.releaseDraftImages(images);
-      }
-    } catch {}
+    const nativeResult = attachDrafts(files, sessionId);
+    if (nativeResult === true) return true;
+    // The draft API exists but rejected the files (locked admission, unsupported
+    // type, no retained session): do not double-add them through the DOM paths.
+    if (nativeResult === false) return false;
     try {
       const transfer = new DataTransfer();
       for (const file of files) transfer.items.add(file);
@@ -1353,23 +1337,8 @@ function createNativeBridge(ctx) {
     return clickNamed(['attach', 'attachment', 'upload', '附件', '上传']);
   };
   const listDraftFiles = (sessionId) => {
-    try {
-      const conversation = conversationOf();
-      if (!conversation || !sessionId) return [];
-      const hub = conversation.input;
-      const shell = hub && typeof hub.shell === 'function' ? hub.shell(sessionId) : null;
-      const ids = shell && Array.isArray(shell.imageIds) ? shell.imageIds : [];
-      if (!ids.length) return [];
-      if (typeof conversation.draftImages === 'function') {
-        return conversation.draftImages(ids).map((item) => {
-          const file = item && item.file;
-          return (file && file.name) || item.name || item.id;
-        }).filter(Boolean);
-      }
-      return ids;
-    } catch {
-      return [];
-    }
+    if (!sessionId) return [];
+    return resolveDraftItems(sessionId).map((item) => item.name);
   };
   const openModelPicker = () => clickNamed(['select model', 'model', 'models', '模型'], { exact: true })
     || clickNamed(['model', 'models', '模型']);
@@ -1401,6 +1370,90 @@ function createNativeBridge(ctx) {
       }
     } catch {}
     return null;
+  };
+  const currentDraftSessionId = (sessionId) => {
+    if (sessionId) return String(sessionId);
+    try {
+      const sessions = sessionsOf();
+      const snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
+        ? sessions.list.getSnapshot()
+        : (sessions && typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null);
+      const current = currentIdFrom(snap, []);
+      return current === undefined || current === null ? '' : String(current);
+    } catch {
+      return '';
+    }
+  };
+  // DSH 0.1.x+ exposes draft attachments on the conversation service plus the
+  // per-session composer shell: createDrafts(...) -> shell.addAttachments(ids),
+  // resolveDraftAttachments(ids) for previews, releaseDraftAttachment(s) on
+  // failure/removal. These are the only draft-attachment names on the 0.1.x and
+  // 0.2.x line; the old image-only draft API calls never existed and have been
+  // removed.
+  const draftShellOf = (sessionId) => {
+    try {
+      const conversation = conversationOf();
+      if (!conversation || !sessionId) return null;
+      if (conversation.input && typeof conversation.input.shell === 'function') {
+        const shell = conversation.input.shell(sessionId);
+        if (shell) return shell;
+      }
+      return sessionInputOf(sessionId);
+    } catch {
+      return null;
+    }
+  };
+  const draftAttachmentName = (item) => {
+    const file = item && item.file;
+    if (file && file.name) return String(file.name);
+    if (item && item.name) return String(item.name);
+    return 'Attachment';
+  };
+  const resolveDraftItems = (sessionId) => {
+    try {
+      const conversation = conversationOf();
+      const shell = draftShellOf(sessionId);
+      const state = shell && shell.state && typeof shell.state.getSnapshot === 'function' ? shell.state.getSnapshot() : null;
+      const ids = state && Array.isArray(state.attachmentIds) ? state.attachmentIds.map(String) : [];
+      if (!conversation || !ids.length) return [];
+      if (typeof conversation.resolveDraftAttachments === 'function') {
+        return conversation.resolveDraftAttachments(ids).map((item) => ({
+          id: String((item && item.id) || ''),
+          name: draftAttachmentName(item),
+          previewUrl: item && typeof item.previewUrl === 'string' && item.previewUrl ? item.previewUrl : null,
+          kind: (item && item.kind) || (item && item.previewUrl ? 'image' : 'file')
+        })).filter((item) => item.id !== '');
+      }
+      // Ids without a resolver still beat a raw uuid in the UI.
+      return ids.map((id) => ({ id, name: 'Attachment', previewUrl: null, kind: 'file' }));
+    } catch {
+      return [];
+    }
+  };
+  const attachDrafts = (files, sessionId) => {
+    try {
+      const conversation = conversationOf();
+      if (!conversation || typeof conversation.createDrafts !== 'function') return null;
+      const targetSession = currentDraftSessionId(sessionId);
+      if (!targetSession) return null;
+      const shell = draftShellOf(targetSession);
+      if (!shell || typeof shell.addAttachments !== 'function') return null;
+      const session = sessionFace(targetSession);
+      const snapshot = session && typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
+      // 0.2.3 added the third argument (upload images now vs. send bytes with
+      // the prompt); 0.1.x/0.2.2 ignore it.
+      const ordinary = !snapshot || snapshot.subagent === null || snapshot.subagent === undefined;
+      const drafts = conversation.createDrafts(targetSession, files, ordinary);
+      if (!Array.isArray(drafts) || drafts.length === 0) return false;
+      const ids = drafts.map((draft) => (draft && draft.id ? String(draft.id) : '')).filter(Boolean);
+      if (ids.length !== drafts.length || !shell.addAttachments(ids)) {
+        if (typeof conversation.releaseDraftAttachments === 'function') conversation.releaseDraftAttachments(drafts);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
   };
   const queueMessageText = (message) => {
     try {
@@ -1463,28 +1516,20 @@ function createNativeBridge(ctx) {
     return false;
   };
   const readDraftImages = (sessionId) => {
-    try {
-      const input = sessionInputOf(sessionId);
-      const state = input && input.state && typeof input.state.getSnapshot === 'function' ? input.state.getSnapshot() : null;
-      const ids = state && Array.isArray(state.attachmentIds) ? state.attachmentIds : [];
-      if (!ids.length) return [];
-      const conversation = conversationOf();
-      if (conversation && typeof conversation.draftImages === 'function') {
-        return conversation.draftImages(ids).map((item) => ({
-          id: String(item.id || ''),
-          name: (item.file && item.file.name) || item.name || String(item.id || ''),
-          previewUrl: item.previewUrl || null
-        })).filter((item) => item.id !== '');
-      }
-      return ids.map((id) => ({ id: String(id), name: String(id), previewUrl: null }));
-    } catch {
-      return [];
-    }
+    if (!sessionId) return [];
+    return resolveDraftItems(sessionId);
   };
   const removeDraftImage = (sessionId, id) => {
     try {
-      const input = sessionInputOf(sessionId);
-      return Boolean(input && typeof input.removeAttachment === 'function' && input.removeAttachment(id));
+      if (!sessionId || !id) return false;
+      const shell = draftShellOf(sessionId);
+      if (!shell || typeof shell.removeAttachment !== 'function') return false;
+      const removed = shell.removeAttachment(id);
+      const conversation = conversationOf();
+      if (removed && conversation && typeof conversation.releaseDraftAttachment === 'function') {
+        conversation.releaseDraftAttachment(id);
+      }
+      return Boolean(removed);
     } catch {
       return false;
     }
@@ -2171,8 +2216,8 @@ function SessionTable({ sessions, currentId, mode, onOpen, onFav, favs, showActi
   );
 }
 
-function FileSearchPanel({ native, sessionId, note, onNote, draftImages, onRefreshImages, onAttach }) {
-  const images = Array.isArray(draftImages) ? draftImages : [];
+function FileSearchPanel({ native, sessionId, note, onNote, draftAttachments, onRefreshAttachments, onAttach }) {
+  const images = Array.isArray(draftAttachments) ? draftAttachments : [];
   return h('div', { className: 'dsh-ex-files' },
     h('p', null, 'Attachments — choose or paste images into the next prompt.'),
     h('label', { className: 'dsh-ex-attach-button' },
@@ -2187,7 +2232,7 @@ function FileSearchPanel({ native, sessionId, note, onNote, draftImages, onRefre
           const picked = Array.prototype.map.call(files || [], (file) => file.name).join(', ');
           const ok = onAttach(files);
           if (onNote) onNote(ok ? (picked ? `Attached: ${picked}` : 'Attached.') : (picked ? `Could not attach ${picked}` : 'Could not attach files.'));
-          if (onRefreshImages) onRefreshImages();
+          if (onRefreshAttachments) onRefreshAttachments();
           event.target.value = '';
         }
       })
@@ -2201,7 +2246,7 @@ function FileSearchPanel({ native, sessionId, note, onNote, draftImages, onRefre
             className: 'dsh-ex-text',
             onClick: () => {
               try { native.removeDraftImage(sessionId, item.id); } catch {}
-              if (onRefreshImages) onRefreshImages();
+              if (onRefreshAttachments) onRefreshAttachments();
             }
           }, 'Remove')
         )))
@@ -2848,19 +2893,19 @@ function ComposerDock({
   };
   const [queue, setQueue] = React.useState([]);
   const [running, setRunning] = React.useState(false);
-  const [draftImages, setDraftImages] = React.useState([]);
+  const [draftAttachments, setDraftAttachments] = React.useState([]);
   const [hostUtilities, setHostUtilities] = React.useState([]);
   React.useEffect(() => {
     if (!sessionId) {
       setQueue([]);
       setRunning(false);
-      setDraftImages([]);
+      setDraftAttachments([]);
       return undefined;
     }
     const refresh = () => {
       try { setQueue(Array.isArray(native.readQueue && native.readQueue(sessionId)) ? native.readQueue(sessionId) : []); } catch {}
       try { setRunning(Boolean(native.isRunning && native.isRunning(sessionId))); } catch {}
-      try { setDraftImages(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
+      try { setDraftAttachments(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
       try { setHostUtilities(Array.isArray(native.listHostUtilities && native.listHostUtilities()) ? native.listHostUtilities() : []); } catch {}
     };
     refresh();
@@ -2873,7 +2918,7 @@ function ComposerDock({
     };
   }, [sessionId, native]);
   const refreshAttachments = () => {
-    try { setDraftImages(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
+    try { setDraftAttachments(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
   };
   const attach = (fileList) => {
     const ok = native.attachFiles(fileList, sessionId);
@@ -3004,7 +3049,7 @@ function ComposerDock({
         items: [
           { id: 'model', label: optionLinkLabel(openOpt, 'model', 'Model', modelLabel), onClick: () => toggle('model') },
           { id: 'access', label: optionLinkLabel(openOpt, 'access', 'Access', permLabel), onClick: () => toggle('access') },
-          { id: 'files', label: optionLinkLabel(openOpt, 'files', 'Files', (draftImages.length || (draftFiles || []).length) ? `${draftImages.length || draftFiles.length} queued` : ''), onClick: () => toggle('files') },
+          { id: 'files', label: optionLinkLabel(openOpt, 'files', 'Files', (draftAttachments.length || (draftFiles || []).length) ? `${draftAttachments.length || draftFiles.length} queued` : ''), onClick: () => toggle('files') },
           { id: 'agent', label: optionLinkLabel(openOpt, 'agent', 'Agent', presetLabel), onClick: () => toggle('agent') },
           { id: 'effort', label: optionLinkLabel(openOpt, 'effort', 'Effort', effort), onClick: () => toggle('effort') },
           { id: 'commands', label: optionLinkLabel(openOpt, 'commands', 'Commands', ''), onClick: () => toggle('commands') },
@@ -3026,7 +3071,7 @@ function ComposerDock({
       permState, onSelectPerm, presetLabel,
       note: fileNote, onNote: onFileNote, draftFiles, onDraftFiles,
       pluginState, onMentionPick: insertMention,
-      draftImages, onRefreshImages: refreshAttachments, onAttach: attach,
+      draftAttachments, onRefreshAttachments: refreshAttachments, onAttach: attach,
       queue, running, sessionId, hostUtilities, onInsertText: insertText,
       references, refQuery, setRefQuery, onPickReference: pickReference
     })

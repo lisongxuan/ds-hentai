@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.7.5
+
+- **Native host pages no longer get covered by the session chrome.** DSH 0.2.3
+  mounts Plugins, Workspaces and Automation as global central panels while the
+  overlay still reports session view, so the composer dock and status footer
+  painted over them. The skin now tracks `ctx.layout.panelInfo.activePanelId`
+  through `ctx.reflect` (no new required injection) and hides the session-only
+  chrome while a panel is active; hosts without that observable keep their
+  previous behaviour. The L3 suite gains a guard that Plugins hides the
+  composer and reopening a session restores it.
+- **Composer adapters for the 0.2.3 surface.** `@ Plugins` inserts canonical
+  plugin mentions; `Voice` switches to the native composer and clicks its
+  microphone, with a `Skin composer` return button; `@ Files` lists files and
+  sessions through optional `remote.fileReferences` /
+  `remote.sessionReferenceResolver` injections; `Commands` reads the live
+  `remote.commands` catalog plus `remote.skills`; and `Host` exposes native
+  session-header utilities. Every new namespace is an optional injection, so
+  older hosts keep loading unchanged.
+- **Files attachments use the draft API DSH actually ships.** The first cut of
+  the Files panel targeted `createDraftImages` / `draftImages` / `addImages`,
+  which never existed on the 0.1.x or 0.2.x client: attaching silently fell
+  through to a synthetic `DragEvent` drop (or a hidden file input), and the
+  thumbnail grid rendered raw draft uuids with no preview because
+  `conversation.draftImages` never resolved. The bridge now matches the host
+  contract the native composer uses:
+  `conversation.createDrafts(sessionId, files, uploadImages)` →
+  `conversation.input.shell(sessionId).addAttachments(ids)`, names and
+  object-URL previews through `conversation.resolveDraftAttachments(ids)`, and
+  `shell.removeAttachment(id)` plus `conversation.releaseDraftAttachment(id)`
+  on removal (batch `releaseDraftAttachments` when the composer refuses the
+  attachments) so preview URLs and background uploads are not leaked. The
+  `0.2.3`-only third `createDrafts` argument is passed for ordinary sessions
+  and ignored by older hosts. The DOM drop/file-input intake remains only for
+  hosts that expose no conversation service at all, and the panel state is now
+  named `draftAttachments` (it carries files as well as images).
+- **Stop and Queue.** Running sessions get a `Stop` chip
+  (`conversation.cancel`, native stop fallback); queued messages appear in a
+  `Queue` panel with Steer/Remove through `updateQueue`. Stop/Queue still
+  need a running turn to verify end to end.
+- **Message action strips** (read aloud, feedback, copy) and the new panels use
+  the skin palette.
+- **Compatibility work since 0.7.4.** Peer ranges cover Cordis 4.2 alpha;
+  `react` and `@deepseek-ai/dsh-client-runtime` are optional peers; the L3
+  probe checks the web-shell boot graph instead of the removed `/plugins`
+  routes; the nightly e2e job pins Node 24.22.3; and the catalog records
+  `0.2.3-alpha.3` (L2 7/7, L3 6/6).
+- **Verification.** L1 passes 26/26; L3 passes 6/6 on both `0.2.3-alpha.3` and
+  `0.2.2-rc.5`. The new L3 Files case attaches a real 1×1 PNG, asserts the
+  resolved name and `blob:` preview, then removes it; the pre-fix tarball
+  fails that test. Real-host checks cover @ plugin/file/session references, the
+  live command catalog, native-page chrome, and draft attachment thumbnails.
+
 ## 0.7.4
 
 - **The native left sidebar is shown by default.** Session view now keeps DSH's
