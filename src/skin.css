@@ -1383,6 +1383,34 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   letter-spacing: 0.04em;
 }
 .dsh-ex-status span { white-space: nowrap; }
+.dsh-ex-back {
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ex-text-link, #dddddd);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.dsh-ex-mention { width: min(720px, 100%); }
+.dsh-ex-plugin-list { overflow: visible; }
+.dsh-ex-plugin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-ex-plugin-row:hover { background: rgba(255, 255, 255, 0.07); }
+.dsh-ex-plugin-title { font-size: 10pt; }
+.dsh-ex-plugin-name { color: var(--ex-text-dim, #8f8f8f); font-size: 8.5pt; }
 
 .dsh-ex-empty {
   text-align: center;

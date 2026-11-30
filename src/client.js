@@ -1627,13 +1627,56 @@ function createNativeBridge(ctx) {
     }, 80);
     return true;
   };
+  // The plugin-manager Remote namespace is a Cordis service named
+  // `remote.pluginManager`. Declaring it through ctx.inject keeps it optional:
+  // hosts without the namespace never run the callback, and the skin loads
+  // unchanged, while newer hosts let the composer offer @ plugin references.
+  let pluginManagerApi = null;
+  try {
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['remote.pluginManager'], (child) => {
+        try { pluginManagerApi = child['remote.pluginManager'] || null; } catch { pluginManagerApi = null; }
+      });
+    }
+  } catch {
+    pluginManagerApi = null;
+  }
+  // Installed bundles for the composer's @ plugin references. The Host's
+  // plugin manager is a remote face; older hosts without it simply return null
+  // so the skin can keep the native composer as the fallback.
+  const listPlugins = async () => {
+    try {
+      const manager = pluginManagerApi;
+      if (!manager || typeof manager.listBundles !== 'function') return null;
+      const result = await manager.listBundles();
+      if (!result || result.ok !== true || !Array.isArray(result.value)) return null;
+      const valid = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/u;
+      return result.value.filter((bundle) => bundle && bundle.installed === true && valid.test(String(bundle.name || '')));
+    } catch {
+      return null;
+    }
+  };
+  // The native composer owns the microphone slot. After switching composer
+  // modes, click its voice control if this host ships one.
+  const clickVoiceInput = () => {
+    const nodes = nativeNodes('button, [role="button"]').filter((node) => {
+      try { return node.getClientRects().length > 0; } catch { return false; }
+    });
+    const hit = nodes.find((node) => {
+      const label = `${nodeName(node)} ${nodeText(node)}`;
+      return /voice input|voice input setup|语音输入|麦克风|microphone|dictation/i.test(label);
+    });
+    if (!hit) return false;
+    hit.click();
+    return true;
+  };
   return {
     readConnection, selectSession, startSession, openSettings, closeSettings, openWorkspace,
     openSearch, openCommands, openRightPane, hostHasRightPane, sendPrompt, attachFiles, openModelPicker, listSessions,
     renameSession, forkSession, archiveSession, listWorkspaces, listModels, selectModel,
     readPermissions, setPermission, listDraftFiles, runCommand, openSessionLog,
     readPreset, listPresets, selectPreset, readSessionStats,
-    listLocales, readLocale, setLocale, openConfigFile
+    listLocales, readLocale, setLocale, openConfigFile, listPlugins, clickVoiceInput
   };
 }
 
@@ -2096,6 +2139,53 @@ function OptionLinks({ items }) {
   return h('div', { className: 'dsh-ex-links' }, nodes);
 }
 
+function pluginMention(name, label) {
+  const safe = String(label || name).replace(/[\\\]]/g, (match) => `\\${match}`);
+  return `@[${safe}](dsh-plugin:${name})`;
+}
+
+function pluginLabel(bundle) {
+  const meta = bundle && bundle.meta;
+  const title = meta && meta.title;
+  if (typeof title === 'string' && title) return title;
+  if (title && typeof title === 'object') {
+    const value = title.en || title['zh-CN'] || title.zh;
+    if (typeof value === 'string' && value) return value;
+  }
+  return bundle && bundle.name ? bundle.name : '';
+}
+
+function MentionPanel({ pluginState, onMentionPick }) {
+  const state = pluginState || { status: 'idle', items: [] };
+  if (state.status === 'loading') {
+    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' }, h('p', { className: 'dsh-ex-dim' }, 'Loading plugins…'));
+  }
+  if (state.status !== 'ready') {
+    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
+      h('p', null, 'Plugin references are unavailable on this host.'),
+      h('p', { className: 'dsh-ex-dim' }, 'Use the Voice chip to switch to the native composer for @file and @session references.')
+    );
+  }
+  if (!state.items.length) {
+    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' }, h('p', { className: 'dsh-ex-dim' }, 'No installed plugins to mention.'));
+  }
+  return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
+    h('p', null, 'Plugin references'),
+    h('div', { className: 'dsh-ex-plugin-list' }, state.items.slice(0, 80).map((bundle) =>
+      h('button', {
+        key: bundle.name,
+        type: 'button',
+        className: 'dsh-ex-plugin-row',
+        title: bundle.name,
+        onClick: () => onMentionPick(bundle)
+      },
+        h('span', { className: 'dsh-ex-plugin-title' }, pluginLabel(bundle) || bundle.name),
+        pluginLabel(bundle) !== bundle.name ? h('span', { className: 'dsh-ex-plugin-name' }, bundle.name) : null
+      )
+    ))
+  );
+}
+
 function optionLinkLabel(open, id, noun, value) {
   if (open === id) return `Hide ${noun}`;
   const shown = shortLabel(value, '');
@@ -2110,6 +2200,7 @@ function OpenOptionPanel(props) {
   if (which === 'effort') return h(EffortPanel, props);
   if (which === 'commands') return h(CommandsPanel, props);
   if (which === 'files') return h(FileSearchPanel, props);
+  if (which === 'mention') return h(MentionPanel, props);
   return null;
 }
 
@@ -2403,8 +2494,55 @@ function ComposerDock({
   title, modelLabel, meter, query, setQuery,
   openOpt, setOpenOpt, native, sessionId, onSent,
   modelDir, onSelectModel, onSelectEffort, permState, onSelectPerm,
-  fileNote, onFileNote, draftFiles, onDraftFiles, presetLabel
+  fileNote, onFileNote, draftFiles, onDraftFiles, presetLabel,
+  onSetComposerMode
 }) {
+  const inputRef = React.useRef(null);
+  const [pluginState, setPluginState] = React.useState({ status: 'idle', items: [] });
+  const toggleMention = () => {
+    const next = openOpt === 'mention' ? null : 'mention';
+    setOpenOpt(next);
+    if (next === null || pluginState.status !== 'idle') return;
+    setPluginState({ status: 'loading', items: [] });
+    Promise.resolve()
+      .then(() => (typeof native.listPlugins === 'function' ? native.listPlugins() : null))
+      .then((items) => {
+        setPluginState(Array.isArray(items) && items.length
+          ? { status: 'ready', items }
+          : { status: items === null ? 'unavailable' : 'ready', items: items || [] });
+      })
+      .catch(() => setPluginState({ status: 'unavailable', items: [] }));
+  };
+  const insertMention = (bundle) => {
+    if (!bundle || !bundle.name) return;
+    const mention = pluginMention(bundle.name, pluginLabel(bundle) || bundle.name);
+    const element = inputRef.current;
+    const start = element && typeof element.selectionStart === 'number' ? element.selectionStart : query.length;
+    const end = element && typeof element.selectionEnd === 'number' ? element.selectionEnd : start;
+    const before = query.slice(0, start);
+    const after = query.slice(end);
+    const lead = before && !/\s$/.test(before) ? ' ' : '';
+    const trail = after && !/^\s/.test(after) ? ' ' : '';
+    setQuery(`${before}${lead}${mention}${trail}${after}`);
+    setOpenOpt(null);
+    window.requestAnimationFrame(() => {
+      try {
+        element.focus();
+        const caret = before.length + lead.length + mention.length;
+        element.setSelectionRange(caret, caret);
+      } catch {}
+    });
+  };
+  const useVoice = () => {
+    try { if (typeof onSetComposerMode === 'function') onSetComposerMode('native'); } catch {}
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      let clicked = false;
+      try { clicked = Boolean(native.clickVoiceInput && native.clickVoiceInput()); } catch {}
+      if (clicked || tries > 25) window.clearInterval(timer);
+    }, 120);
+  };
   // The two right-pane chips only make sense on a host that ships the right
   // sidebar. The panel mounts with the host shell, which can land slightly after
   // the overlay does, so re-check for a while before giving up on them.
@@ -2454,6 +2592,7 @@ function ComposerDock({
     h('div', { className: 'dsh-ex-idi' },
       h('div', { className: 'dsh-ex-search-row' },
         h('textarea', {
+          ref: inputRef,
           value: query,
           placeholder: 'Search Keywords',
           maxLength: 8000,
@@ -2480,6 +2619,8 @@ function ComposerDock({
           { id: 'agent', label: optionLinkLabel(openOpt, 'agent', 'Agent', presetLabel), onClick: () => toggle('agent') },
           { id: 'effort', label: optionLinkLabel(openOpt, 'effort', 'Effort', effort), onClick: () => toggle('effort') },
           { id: 'commands', label: optionLinkLabel(openOpt, 'commands', 'Commands', ''), onClick: () => toggle('commands') },
+          { id: 'mention', label: optionLinkLabel(openOpt, 'mention', '@ Plugins', ''), onClick: toggleMention },
+          { id: 'voice', label: 'Voice', onClick: useVoice },
           ...(rightPane ? [
             { id: 'wsfiles', label: 'Workspace files', onClick: () => native.openRightPane('files') },
             { id: 'terminal', label: 'New terminal', onClick: () => native.openRightPane('terminal') }
@@ -2490,19 +2631,23 @@ function ComposerDock({
     h(OpenOptionPanel, {
       openOpt, setOpenOpt, native, sessionId, modelDir, onSelectModel, onSelectEffort,
       permState, onSelectPerm, presetLabel,
-      note: fileNote, onNote: onFileNote, draftFiles, onDraftFiles
+      note: fileNote, onNote: onFileNote, draftFiles, onDraftFiles,
+      pluginState, onMentionPick: insertMention
     })
   );
 }
 
-function StatusFooter() {
+function StatusFooter({ composerMode, onSwitchSkin }) {
   return h('footer', { className: 'dsh-ex-dp' },
     h('div', { className: 'dsh-ex-status' },
       h('a', {
         href: 'https://github.com/lisongxuan/ds-hentai',
         target: '_blank',
         rel: 'noopener noreferrer'
-      }, 'ds-hentai')
+      }, 'ds-hentai'),
+      composerMode === 'native' && typeof onSwitchSkin === 'function'
+        ? h('button', { type: 'button', className: 'dsh-ex-back', onClick: onSwitchSkin }, 'Skin composer')
+        : null
     )
   );
 }
@@ -2542,7 +2687,9 @@ function ChromeShell(props) {
     readPreset: () => '',
     listPresets: () => DEFAULT_PRESETS.slice(),
     selectPreset: () => false,
-    readSessionStats: () => ({ stats: null, tokens: null })
+    readSessionStats: () => ({ stats: null, tokens: null }),
+    listPlugins: async () => null,
+    clickVoiceInput: () => false
   };
 
   const sessionSnap = typeof props.useSessions === 'function'
@@ -2891,7 +3038,8 @@ function ChromeShell(props) {
       onFileNote: setFileNote,
       draftFiles,
       onDraftFiles: setDraftFiles,
-      presetLabel
+      presetLabel,
+      onSetComposerMode: setComposerMode
     }) : null,
     renameState ? h(RenameDialog, {
       draft: renameState.draft,
@@ -2900,7 +3048,10 @@ function ChromeShell(props) {
       onCancel: () => setRenameState(null),
       onConfirm: confirmRename
     }) : null,
-    h(StatusFooter)
+    h(StatusFooter, {
+      composerMode,
+      onSwitchSkin: () => setComposerMode('skin')
+    })
   );
   return tree;
 }
