@@ -91,8 +91,17 @@ async function mountOverlay(session) {
     MutationObserver: globalThis.MutationObserver,
     IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT
   }
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   globalThis.window = win
   globalThis.document = document
+  // React DOM reads `navigator` at module evaluation time; Node 20 has no
+  // global navigator and Node >= 21 exposes a getter-only one.
+  Object.defineProperty(globalThis, 'navigator', {
+    value: win.navigator,
+    configurable: true,
+    writable: true,
+    enumerable: true
+  })
   globalThis.HTMLElement = win.HTMLElement
   globalThis.Node = win.Node
   globalThis.MutationObserver = win.MutationObserver
@@ -136,6 +145,8 @@ async function mountOverlay(session) {
         reactRoot.unmount()
       })
       container.remove()
+      if (savedNavigator) Object.defineProperty(globalThis, 'navigator', savedNavigator)
+      else delete globalThis.navigator
       Object.assign(globalThis, saved)
     }
   }
