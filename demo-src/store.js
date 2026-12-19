@@ -40,8 +40,8 @@ function sessionRecord(item, currentId) {
 
 export function createDemoStore() {
   // Match a fresh DSH profile: the shell opens without an active session.
-  // The fixture sessions remain available from Front Page and become active
-  // when the user opens one of the gallery rows.
+  // The fixture sessions remain available from the native sidebar and the
+  // gallery, and become active when the user opens one of their rows.
   const initialCurrent = null
   let state = {
     currentId: initialCurrent,
@@ -53,7 +53,6 @@ export function createDemoStore() {
     preset: 'Standard mode',
     locale: 'en',
     settingsOpen: false,
-    workspaceOpen: false,
     rightSidebar: { open: false, active: 'guide', tabs: [{ id: 'guide', title: 'Start', kind: 'guide' }] },
     notice: null
   }
@@ -75,29 +74,39 @@ export function createDemoStore() {
     setState(Object.assign({}, state, typeof patch === 'function' ? patch(state) : patch))
   }
 
-  const current = () => state.sessions.find((item) => item.id === state.currentId) || null
+  const sessionOf = (sessionId) => state.sessions.find((item) => item.id === sessionId) || null
+  const current = () => sessionOf(state.currentId)
+  const workspaceOf = (sessionId) => {
+    const found = state.workspaces.items.find((item) => item.sessionIds.includes(sessionId))
+    return found || null
+  }
+  const workspaceById = (workspaceId) => state.workspaces.items.find((item) => item.id === workspaceId) || null
 
   const select = (sessionId) => {
     if (!sessionId || !state.sessions.some((item) => item.id === sessionId)) return false
     update({
       currentId: sessionId,
       sessions: state.sessions.map((item) => Object.assign({}, item, { selected: item.id === sessionId })),
-      settingsOpen: false,
-      workspaceOpen: false
+      settingsOpen: false
     })
     return true
   }
 
-  const create = (title) => {
-    const id = `s-new-${Date.now().toString(36)}`
+  const create = (workspaceId) => {
+    const source = current()
+    const requested = typeof workspaceId === 'string' && workspaceId ? workspaceById(workspaceId) : null
+    const inherited = source ? workspaceOf(source.id) : null
+    const target = requested || inherited || state.workspaces.items[0] || null
+    const workspace = target ? target.title : ''
+    const id = `s-new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
     const row = sessionRecord({
       id,
-      title: title || 'Untitled gallery',
-      subtitle: 'Created in the static demo',
+      title: 'New session',
+      subtitle: 'Blank session',
       updatedAt: Date.now(),
-      cwd: '/demo',
+      cwd: workspace ? `/projects/${workspace}` : '/demo',
       model: 'Static (no API)',
-      workspace: 'playground',
+      workspace,
       tags: ['chat'],
       messageCount: 0,
       permission: 'workspace-write',
@@ -105,15 +114,16 @@ export function createDemoStore() {
       provider: 'demo'
     }, id)
     const workspaces = clone(state.workspaces)
-    const play = workspaces.items.find((item) => item.id === 'ws-play')
-    if (play) play.sessionIds = [id].concat(play.sessionIds)
+    if (target) {
+      const group = workspaces.items.find((item) => item.id === target.id)
+      if (group) group.sessionIds = [id].concat(group.sessionIds)
+    }
     update({
       currentId: id,
       sessions: [row].concat(state.sessions.map((item) => Object.assign({}, item, { selected: false }))),
       messages: Object.assign({}, state.messages, { [id]: [] }),
       workspaces,
-      settingsOpen: false,
-      workspaceOpen: false
+      settingsOpen: false
     })
     return id
   }
@@ -129,41 +139,68 @@ export function createDemoStore() {
     return { ok: true }
   }
 
-  const fork = ({ sessionId, increaseTitle }) => {
-    const src = state.sessions.find((item) => item.id === sessionId)
+  // Mirrors uiWorkspace.forkSession: creates the child without changing the
+  // current selection unless the caller explicitly asks to open it. Callers
+  // navigate with uiWorkspace.openSession(childId) afterwards.
+  const fork = ({ sessionId, increaseTitle, open = false } = {}) => {
+    const src = sessionOf(sessionId)
     if (!src) return null
-    const id = `s-fork-${Date.now().toString(36)}`
+    const id = `s-fork-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
     const title = increaseTitle ? `${src.title} (fork)` : src.title
     const row = sessionRecord(Object.assign({}, src, {
       id,
       title,
+      subtitle: 'Forked session',
       updatedAt: Date.now(),
       messageCount: (state.messages[sessionId] || []).length
-    }), id)
+    }), open ? id : state.currentId)
+    const workspaces = clone(state.workspaces)
+    const group = workspaces.items.find((item) => item.sessionIds.includes(sessionId))
+    if (group) group.sessionIds = [id].concat(group.sessionIds)
     update({
-      currentId: id,
-      sessions: [row].concat(state.sessions.map((item) => Object.assign({}, item, { selected: false }))),
+      currentId: open ? id : state.currentId,
+      sessions: [row].concat(state.sessions.map((item) => Object.assign({}, item, { selected: open ? false : item.selected }))),
       messages: Object.assign({}, state.messages, { [id]: clone(state.messages[sessionId] || []) }),
-      drafts: Object.assign({}, state.drafts, { [id]: (state.drafts[sessionId] || []).slice() })
+      drafts: Object.assign({}, state.drafts, { [id]: (state.drafts[sessionId] || []).slice() }),
+      workspaces
     })
     return id
   }
 
+  // Mirrors uiWorkspace.archiveSession: the row stays in the Session
+  // Controller list, leaves its Workspace group, and enters the archive set
+  // the browser views filter on. Archiving the current session clears the
+  // selection.
   const archive = (sessionId) => {
-    const remaining = state.sessions.filter((item) => item.id !== sessionId)
-    const nextId = state.currentId === sessionId
-      ? (remaining[0] && remaining[0].id) || null
-      : state.currentId
+    if (!sessionOf(sessionId)) return false
+    const nextId = state.currentId === sessionId ? null : state.currentId
     const workspaces = clone(state.workspaces)
-    workspaces.archivedSessionIds = workspaces.archivedSessionIds.concat(sessionId)
+    if (!workspaces.archivedSessionIds.includes(sessionId)) {
+      workspaces.archivedSessionIds = workspaces.archivedSessionIds.concat(sessionId)
+    }
     for (const item of workspaces.items) {
       item.sessionIds = item.sessionIds.filter((id) => id !== sessionId)
     }
     update({
       currentId: nextId,
-      sessions: remaining.map((item) => Object.assign({}, item, { selected: item.id === nextId })),
+      sessions: state.sessions.map((item) => Object.assign({}, item, { selected: item.id === nextId })),
       workspaces
     })
+    return true
+  }
+
+  const unarchive = (sessionId) => {
+    const row = sessionOf(sessionId)
+    if (!row) return false
+    const workspaces = clone(state.workspaces)
+    workspaces.archivedSessionIds = workspaces.archivedSessionIds.filter((id) => id !== sessionId)
+    const group = workspaces.items.find((item) => item.title === row.workspace)
+      || workspaces.items.find((item) => item.path === row.cwd)
+      || workspaces.items[0]
+    if (group && !group.sessionIds.includes(sessionId)) {
+      group.sessionIds = [sessionId].concat(group.sessionIds)
+    }
+    update({ workspaces })
     return true
   }
 
@@ -224,7 +261,7 @@ export function createDemoStore() {
   }
 
   const readPermission = (sessionId) => {
-    const row = state.sessions.find((item) => item.id === sessionId)
+    const row = sessionOf(sessionId)
     return {
       currentValue: (row && row.permission) || 'workspace-write',
       options: PERMISSION_OPTIONS.slice()
@@ -316,6 +353,7 @@ export function createDemoStore() {
     rename,
     fork,
     archive,
+    unarchive,
     send,
     attach,
     listDrafts,
@@ -324,10 +362,10 @@ export function createDemoStore() {
     selectModel,
     command,
     setNotice,
-    openSettings: () => update({ settingsOpen: true, workspaceOpen: false }),
+    openSettings: () => update({ settingsOpen: true }),
     closeSettings: () => update({ settingsOpen: false }),
-    openWorkspace: () => update({ workspaceOpen: true, settingsOpen: false }),
-    closeWorkspace: () => update({ workspaceOpen: false }),
+    openWorkspace: () => { setNotice('Demo: workspaces are filtered from the gallery Workspaces tab.'); return false },
+    closeWorkspace: () => false,
     openRightSidebar,
     closeRightSidebar,
     toggleRightSidebar,

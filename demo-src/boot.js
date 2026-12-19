@@ -14,14 +14,7 @@ const shellTarget = document.getElementById('root')
 
 createRoot(shellTarget).render(React.createElement(DemoShell, { store }))
 
-const noOverlay = new URLSearchParams(window.location.search).has('noOverlay')
-if (noOverlay) {
-  const banner = document.querySelector('.dsh-ex-demo-banner span')
-  if (banner) {
-    banner.textContent = 'Simulating DSH 0.0.1-rc.2: no shell.overlay. Tokens + General switch only. Native chrome stays.'
-  }
-}
-const ctx = createDemoHost(store, { overlayTarget, noOverlay })
+const ctx = createDemoHost(store, { overlayTarget })
 
 window.__ModuleLoader__ = {
   load(entry) {

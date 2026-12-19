@@ -233,212 +233,325 @@ function DemoRightSidebar({ state, store }) {
 }
 
 
+function formatRowTime(value) {
+  if (!value) return ''
+  return new Date(value).toISOString().slice(0, 16).replace('T', ' ')
+}
+
+function NativeComposer({ store, current }) {
+  const inputRef = useRef(null)
+  const fileRef = useRef(null)
+  const [empty, setEmpty] = React.useState(true)
+
+  React.useEffect(() => {
+    if (inputRef.current) inputRef.current.textContent = ''
+    setEmpty(true)
+  }, [current && current.id])
+
+  const readDraft = () => {
+    const node = inputRef.current
+    if (!node) return ''
+    return String(node.innerText || node.textContent || '').replace(/\u00a0/g, ' ').trim()
+  }
+  const send = () => {
+    if (!current) return
+    const text = readDraft()
+    if (!text) return
+    if (store.send(text, current.id)) {
+      if (inputRef.current) inputRef.current.textContent = ''
+      setEmpty(true)
+    }
+  }
+  const onKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !(event.nativeEvent && event.nativeEvent.isComposing)) {
+      event.preventDefault()
+      send()
+    }
+  }
+  const onInput = () => setEmpty(readDraft() === '')
+  const onPickFiles = (event) => {
+    const files = event.target.files
+    if (current && files && files.length) store.attach(files, current.id)
+    event.target.value = ''
+  }
+  const drafts = current ? store.listDrafts(current.id) : []
+
+  return (
+    <div className="dshDemo_composerSeat" data-composer-seat="" data-conversation-region="composer">
+      <div className="dshDemo_composerCard" data-composer-card="">
+        {drafts.length > 0 && (
+          <div className="dshDemo_draftRail" data-composer-attachments="">
+            {drafts.map((name, index) => (
+              <span key={`${name}-${index}`} className="dshDemo_attach">{name}</span>
+            ))}
+          </div>
+        )}
+        <div className="dshDemo_editorWrap" data-input-scroll="">
+          <div
+            ref={inputRef}
+            className="dshDemo_composerInput"
+            data-composer-input=""
+            data-phase="idle"
+            contentEditable
+            role="textbox"
+            aria-label="Prompt"
+            aria-multiline="true"
+            data-placeholder="Message DeepSeek..."
+            suppressContentEditableWarning
+            onInput={onInput}
+            onKeyDown={onKeyDown}
+          />
+          {empty && (
+            <div className="dshDemo_composerPlaceholder" data-composer-placeholder="" aria-hidden="true">
+              Message DeepSeek...
+            </div>
+          )}
+        </div>
+        <div className="dshDemo_composerRow">
+          <div className="dshDemo_composerTools">
+            <button
+              type="button"
+              className="dshDemo_add"
+              aria-label="Add files"
+              onClick={() => { if (fileRef.current) fileRef.current.click() }}
+            >+</button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              hidden
+              aria-label="Attach files"
+              onChange={onPickFiles}
+            />
+            {current && <span className="dshDemo_composerMeta">{current.permission || 'workspace-write'}</span>}
+            {current && <span className="dshDemo_composerMeta">{current.model || 'Demo model'}</span>}
+          </div>
+          <button type="button" className="dshDemo_primary" aria-label="Send" disabled={empty} onClick={send}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div className="dshDemo_composerDock" data-composer-dock="">
+        <span className="dshDemo_dockNote">Static demo — no model calls</span>
+      </div>
+    </div>
+  )
+}
+
+function NativeSidebar({ state, store, collapsed, onToggleWorkspace }) {
+  const byId = new Map(state.sessions.map((item) => [item.id, item]))
+  const groups = (state.workspaces.items || []).map((item) => {
+    const id = item.workspaceId || item.id
+    return {
+      id,
+      title: item.title || id,
+      sessions: (item.sessionIds || []).map((sessionId) => byId.get(sessionId)).filter(Boolean)
+    }
+  })
+  const listed = new Set()
+  for (const group of groups) for (const session of group.sessions) listed.add(session.id)
+  const archived = new Set(state.workspaces.archivedSessionIds || [])
+  const ungrouped = state.sessions.filter((session) => !listed.has(session.id) && !archived.has(session.id))
+  if (ungrouped.length) groups.push({ id: 'ungrouped', title: 'Ungrouped', sessions: ungrouped })
+
+  return (
+    <aside className="dshDemo_sidebarCol dshDemo_sidebar" data-sidebar="">
+      <div className="dshDemo_brand dshDemo_rail">
+        <strong>deepseek</strong> HARNESS
+        <span className="dshDemo_brandNote"> demo</span>
+      </div>
+      <button
+        type="button"
+        className="dshDemo_newSession"
+        aria-label="New session"
+        onClick={() => store.create()}
+      >New session</button>
+      <div className="dshDemo_tree" role="tree" aria-label="Workspaces and sessions">
+        {groups.map((group) => {
+          const expanded = collapsed[group.id] !== true
+          return (
+            <div key={group.id} className="dshDemo_workspaceGroup">
+              <div
+                className="dshDemo_projectRow"
+                data-row-key={`workspace:${group.id}`}
+                role="treeitem"
+                aria-expanded={expanded}
+                tabIndex={0}
+                onClick={() => onToggleWorkspace(group.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onToggleWorkspace(group.id)
+                  }
+                }}
+              >
+                <span className="dshDemo_folder" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+                <span className="dshDemo_projectTitle dshDemo_title">{group.title}</span>
+                {group.id !== 'ungrouped' && (
+                  <button
+                    type="button"
+                    className="dshDemo_rowAction"
+                    aria-label={`New session in ${group.title}`}
+                    onClick={(event) => { event.stopPropagation(); store.create(group.id) }}
+                  >+</button>
+                )}
+              </div>
+              {expanded && group.sessions.map((session) => (
+                <button
+                  key={session.id}
+                  type="button"
+                  role="treeitem"
+                  className={rowClass(session, state.currentId)}
+                  data-row-key={`session:${session.id}`}
+                  aria-selected={session.id === state.currentId}
+                  onClick={() => store.select(session.id)}
+                >
+                  <span className="dshDemo_title">{session.title}</span>
+                  <span className="dshDemo_time">{formatRowTime(session.updatedAt)}</span>
+                </button>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+      <div className="dshDemo_sidebarFoot">
+        <button
+          type="button"
+          className="dshDemo_preset"
+          aria-label={`Agent preset for this session: ${state.preset}`}
+        >{state.preset}</button>
+        <div role="menu" className="dshDemo_presetMenu" aria-label="Agent presets">
+          {PRESETS.map((label) => (
+            <button key={label} type="button" role="menuitem" onClick={() => store.setPreset(label)}>{label}</button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="dshDemo_trigger dshDemo_rail"
+          aria-label="Settings"
+          aria-expanded={state.settingsOpen ? 'true' : 'false'}
+          onClick={() => (state.settingsOpen ? store.closeSettings() : store.openSettings())}
+        >Settings</button>
+      </div>
+    </aside>
+  )
+}
+
 export function DemoShell({ store }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  const [collapsed, setCollapsed] = React.useState({})
   const current = state.sessions.find((item) => item.id === state.currentId) || null
   const messages = (current && state.messages[current.id]) || []
-  const composerRef = useRef(null)
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (!state.notice) return undefined
     const timer = window.setTimeout(() => store.setNotice(null), 4200)
     return () => window.clearTimeout(timer)
   }, [state.notice, store])
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (!state.settingsOpen) return undefined
     window.dispatchEvent(new Event('dsh-demo-settings-slot'))
     return undefined
   }, [state.settingsOpen])
 
-  const sendNative = () => {
-    const node = composerRef.current
-    const text = node ? node.value : ''
-    if (store.send(text, state.currentId) && node) node.value = ''
+  const toggleWorkspace = (id) => {
+    setCollapsed((prev) => Object.assign({}, prev, { [id]: !prev[id] }))
   }
 
   return (
-    React.createElement('div', {
-      className: state.rightSidebar.open ? 'dshDemo_rightOpen dshDemo_frame' : 'dshDemo_frame',
-      id: 'dsh-demo-frame'
-    },
-      React.createElement('aside', { className: 'dshDemo_sidebarCol dshDemo_sidebar' },
-        React.createElement('div', { className: 'dshDemo_brand dshDemo_rail' },
-          React.createElement('strong', null, 'deepseek'),
-          ' HARNESS',
-          React.createElement('span', { className: 'dshDemo_brandNote' }, ' demo')
-        ),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dshDemo_newSession',
-          'aria-label': 'New session',
-          onClick: () => store.create()
-        }, 'New session'),
-        React.createElement('div', { className: 'dshDemo_sectionLabel' }, 'Sessions'),
-        state.sessions.map((session) => (
-          React.createElement('button', {
-            key: session.id,
-            type: 'button',
-            className: rowClass(session, state.currentId),
-            'data-id': session.id,
-            'aria-selected': session.id === state.currentId,
-            onClick: () => store.select(session.id)
-          },
-            React.createElement('span', { className: 'dshDemo_title' }, session.title),
-            React.createElement('span', { className: 'dshDemo_time' }, new Date(session.updatedAt).toISOString().slice(0, 16).replace('T', ' '))
-          )
-        )),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dshDemo_trigger dshDemo_rail',
-          'aria-label': 'Workspaces',
-          onClick: () => (state.workspaceOpen ? store.closeWorkspace() : store.openWorkspace())
-        }, 'Workspaces'),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dshDemo_trigger dshDemo_rail',
-          'aria-label': 'Settings',
-          'aria-expanded': state.settingsOpen ? 'true' : 'false',
-          onClick: () => (state.settingsOpen ? store.closeSettings() : store.openSettings())
-        }, 'Settings'),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dshDemo_preset',
-          'aria-label': `Agent preset for this session: ${state.preset}`
-        }, state.preset),
-        React.createElement('div', { role: 'menu', className: 'dshDemo_presetMenu', 'aria-label': 'Agent presets' },
-          PRESETS.map((label) => React.createElement('button', {
-            key: label,
-            type: 'button',
-            role: 'menuitem',
-            onClick: () => store.setPreset(label)
-          }, label))
-        ),
-        state.settingsOpen
-          ? React.createElement('div', {
-            className: 'dshDemo_settings dshDemo_dialog',
-            role: 'dialog',
-            'aria-label': 'Host Settings'
-          },
-            React.createElement('div', { className: 'dshDemo_dialogHead' },
-              React.createElement('h2', { className: 'dshDemo_sectionTitle' }, 'Host Settings'),
-              React.createElement('button', {
-                type: 'button',
-                className: 'dshDemo_close',
-                'aria-label': 'Close',
-                onClick: () => store.closeSettings()
-              }, '×')
-            ),
-            React.createElement('p', { className: 'dshDemo_dim' },
-              'Plugin Market, provider API keys, and configuration files are not available in this static preview.'
-            ),
-            React.createElement('button', {
-              type: 'button',
-              onClick: () => store.setNotice('Demo: configuration files are not available.')
-            }, 'Open configuration file'),
-            React.createElement('div', { id: 'dsh-demo-settings-slot' })
-          )
-          : null
-      ),
-      React.createElement('div', { className: 'dshDemo_handle', 'aria-hidden': 'true' }),
-      current
-        ? React.createElement('main', { className: 'dshDemo_centerCol' },
-          React.createElement('header', { className: 'dshDemo_header' },
-            React.createElement('div', { className: 'dshDemo_titleRow' },
-              React.createElement('span', { className: 'dshDemo_crumb' }, 'Demo'),
-              React.createElement('span', { className: 'dshDemo_crumbSep' }, ' / '),
-              React.createElement('span', { className: 'dshDemo_crumbCurrent' }, current.title)
-            ),
-            React.createElement('div', { className: 'dshDemo_fallbackNav' },
-              React.createElement('button', {
-                type: 'button',
-                className: 'dshDemo_primary',
-                onClick: () => store.openSettings()
-              }, 'Host Settings')
-            ),
-            React.createElement('button', {
-              type: 'button',
-              className: 'dshDemo_iconBtn dshDemo_rightOpener',
-              'aria-label': 'Open right sidebar',
-              'aria-expanded': state.rightSidebar.open ? 'true' : 'false',
-              onClick: () => store.toggleRightSidebar()
-            }, '⌸')
-          ),
-          React.createElement('div', { className: 'dshDemo_thread', 'aria-label': 'Conversation' },
-            messages.length === 0
-              ? React.createElement('p', { className: 'dshDemo_dim' }, 'No messages in this session. Use Search on the skin composer, or the native box below.')
+    <div
+      className={state.rightSidebar.open ? 'dshDemo_rightOpen dshDemo_frame' : 'dshDemo_frame'}
+      id="dsh-demo-frame"
+    >
+      <NativeSidebar
+        state={state}
+        store={store}
+        collapsed={collapsed}
+        onToggleWorkspace={toggleWorkspace}
+      />
+      <div className="dshDemo_handle" aria-hidden="true" />
+      {current ? (
+        <main className="dshDemo_centerCol">
+          <header className="dshDemo_header">
+            <div className="dshDemo_titleRow">
+              <span className="dshDemo_crumb">Demo</span>
+              <span className="dshDemo_crumbSep"> / </span>
+              <span className="dshDemo_crumbCurrent">{current.title}</span>
+            </div>
+            <div className="dshDemo_fallbackNav">
+              <button type="button" className="dshDemo_primary" onClick={() => store.openSettings()}>Host Settings</button>
+            </div>
+            <button
+              type="button"
+              className="dshDemo_iconBtn dshDemo_rightOpener"
+              aria-label="Open right sidebar"
+              aria-expanded={state.rightSidebar.open ? 'true' : 'false'}
+              onClick={() => store.toggleRightSidebar()}
+            >⌸</button>
+          </header>
+          <div className="dshDemo_thread" aria-label="Conversation">
+            {messages.length === 0
+              ? <p className="dshDemo_dim">No messages in this session yet. Type below in the native composer and press Enter.</p>
               : messages.map((item, index) => (
-                React.createElement('article', {
-                  key: `${item.role}-${index}`,
-                  className: item.role === 'user' ? 'dshDemo_user_bubble' : 'dshDemo_assistant_bubble'
-                }, item.text)
-              ))
-          ),
-          React.createElement('div', { className: 'dshDemo_composerSeat' },
-            React.createElement('textarea', {
-              ref: composerRef,
-              rows: 3,
-              placeholder: 'Native composer (shown when the skin composer is off)',
-              'aria-label': 'Prompt'
-            }),
-            React.createElement('button', {
-              type: 'button',
-              className: 'dshDemo_primary',
-              'aria-label': 'Send',
-              onClick: sendNative
-            }, 'Send')
-          )
-        )
-        : React.createElement('main', { className: 'dshDemo_centerCol', 'aria-hidden': 'true' },
-          React.createElement('button', {
-            type: 'button',
-            className: 'dshDemo_iconBtn dshDemo_rightOpener',
-            'aria-label': 'Open right sidebar',
-            'aria-expanded': state.rightSidebar.open ? 'true' : 'false',
-            onClick: () => store.toggleRightSidebar()
-          }, '⌸')
-        ),
-      React.createElement('aside', { className: 'dshDemo_detailsCol dshDemo_details' },
-        React.createElement('h2', null, 'Details'),
-        current
-          ? React.createElement('table', null,
-            React.createElement('tbody', null,
-              React.createElement('tr', null, React.createElement('th', null, 'Workspace'), React.createElement('td', null, current.workspace || '—')),
-              React.createElement('tr', null, React.createElement('th', null, 'Model'), React.createElement('td', null, current.model || '—')),
-              React.createElement('tr', null, React.createElement('th', null, 'Access'), React.createElement('td', null, current.permission || '—')),
-              React.createElement('tr', null, React.createElement('th', null, 'Messages'), React.createElement('td', null, String(current.messageCount || 0)))
-            )
-          )
-          : React.createElement('p', { className: 'dshDemo_dim' }, 'Select a session.')
-      ),
-      React.createElement(DemoRightSidebar, { state, store }),
-      state.workspaceOpen
-        ? React.createElement('div', {
-          className: 'dshDemo_settings dshDemo_dialog dshDemo_workspace',
-          role: 'dialog',
-          'aria-label': 'Workspaces'
-        },
-          React.createElement('div', { className: 'dshDemo_dialogHead' },
-            React.createElement('h2', { className: 'dshDemo_sectionTitle' }, 'Workspaces'),
-            React.createElement('button', {
-              type: 'button',
-              className: 'dshDemo_close',
-              'aria-label': 'Close',
-              onClick: () => store.closeWorkspace()
-            }, '×')
-          ),
-          React.createElement('p', { className: 'dshDemo_dim' }, 'Display-only. The demo does not open folders or run a harness.'),
-          (state.workspaces.items || []).map((item) => (
-            React.createElement('p', { key: item.id },
-              React.createElement('strong', null, item.title),
-              ` — ${item.sessionIds.length} session${item.sessionIds.length === 1 ? '' : 's'}`
-            )
-          ))
-        )
-        : null,
-      state.notice
-        ? React.createElement('div', { className: 'dshDemo_toast', role: 'status' }, state.notice)
-        : null
-    )
+                <article
+                  key={`${item.role}-${index}`}
+                  className={item.role === 'user' ? 'dshDemo_user_bubble' : 'dshDemo_assistant_bubble'}
+                >{item.text}</article>
+              ))}
+          </div>
+          <NativeComposer store={store} current={current} />
+        </main>
+      ) : (
+        <main className="dshDemo_centerCol dshDemo_emptyCenter">
+          <header className="dshDemo_header">
+            <div className="dshDemo_titleRow"><span className="dshDemo_crumb">Demo</span></div>
+            <div className="dshDemo_fallbackNav">
+              <button type="button" className="dshDemo_primary" onClick={() => store.openSettings()}>Host Settings</button>
+            </div>
+            <button
+              type="button"
+              className="dshDemo_iconBtn dshDemo_rightOpener"
+              aria-label="Open right sidebar"
+              aria-expanded={state.rightSidebar.open ? 'true' : 'false'}
+              onClick={() => store.toggleRightSidebar()}
+            >⌸</button>
+          </header>
+          <div className="dshDemo_emptyState">
+            <h1>DeepSeek Harness</h1>
+            <p>Select a session in the sidebar, start a new one, or open a row from the gallery.</p>
+            <button type="button" className="dshDemo_primary" onClick={() => store.create()}>New session</button>
+          </div>
+        </main>
+      )}
+      <aside className="dshDemo_detailsCol dshDemo_details">
+        <h2>Details</h2>
+        {current ? (
+          <table>
+            <tbody>
+              <tr><th>Workspace</th><td>{current.workspace || '—'}</td></tr>
+              <tr><th>Model</th><td>{current.model || '—'}</td></tr>
+              <tr><th>Access</th><td>{current.permission || '—'}</td></tr>
+              <tr><th>Messages</th><td>{String(current.messageCount || 0)}</td></tr>
+            </tbody>
+          </table>
+        ) : <p className="dshDemo_dim">Select a session.</p>}
+      </aside>
+      <DemoRightSidebar state={state} store={store} />
+      {state.settingsOpen && (
+        <div className="dshDemo_settings dshDemo_dialog" role="dialog" aria-label="Host Settings">
+          <div className="dshDemo_dialogHead">
+            <h2 className="dshDemo_sectionTitle">Host Settings</h2>
+            <button type="button" className="dshDemo_close" aria-label="Close" onClick={() => store.closeSettings()}>×</button>
+          </div>
+          <p className="dshDemo_dim">Plugin Market, provider API keys, and configuration files are not available in this static preview.</p>
+          <button type="button" onClick={() => store.setNotice('Demo: configuration files are not available.')}>Open configuration file</button>
+          <div id="dsh-demo-settings-slot" />
+        </div>
+      )}
+      {state.notice && <div className="dshDemo_toast" role="status">{state.notice}</div>}
+    </div>
   )
 }

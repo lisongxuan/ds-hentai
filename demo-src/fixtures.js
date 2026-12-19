@@ -47,24 +47,46 @@ export const PERMISSION_OPTIONS = [
   { value: 'danger-full-access', name: 'danger-full-access' }
 ]
 
+const WORKSPACE_CREATED = '2026-08-01T09:00:00.000Z'
+
 export const WORKSPACES = {
   items: [
-    { id: 'ws-skin', title: 'ds-hentai', sessionIds: ['s-gallery', 's-css', 's-settings'] },
-    { id: 'ws-play', title: 'playground', sessionIds: ['s-plan', 's-agent', 's-search'] }
+    {
+      id: 'ws-skin',
+      workspaceId: 'ws-skin',
+      path: '/projects/ds-hentai',
+      title: 'ds-hentai',
+      sessionIds: ['s-gallery', 's-css', 's-settings', 's-skill'],
+      createdAt: WORKSPACE_CREATED,
+      updatedAt: '2026-08-28T03:58:00.000Z'
+    },
+    {
+      id: 'ws-play',
+      workspaceId: 'ws-play',
+      path: '/projects/playground',
+      title: 'playground',
+      sessionIds: ['s-plan', 's-agent', 's-search'],
+      createdAt: WORKSPACE_CREATED,
+      updatedAt: '2026-08-28T01:00:00.000Z'
+    }
   ],
-  archivedSessionIds: []
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: 'ready',
+  phase: 'ready',
+  error: null
 }
 
 export const SESSIONS = [
   {
     id: 's-gallery',
     title: 'Gallery chrome overlay',
-    subtitle: 'Nav, index table, and search-style composer',
+    subtitle: 'Full-width gallery, search, and native composer',
     updatedAt: now - 2 * HOUR,
     cwd: '/projects/ds-hentai',
     model: 'Static (no API)',
     workspace: 'ds-hentai',
-    tags: ['code', 'ui'],
+    tags: ['code'],
     messageCount: 6,
     permission: 'workspace-write',
     stats: { turns: 3, steps: 8, llmMs: 4200, toolMs: 0, ttftMs: 800, ttftSteps: 1, decodeMs: 2400, decodeTokens: 180 },
@@ -87,7 +109,7 @@ export const SESSIONS = [
   {
     id: 's-settings',
     title: 'Reversible General settings',
-    subtitle: 'Enable skin / system appearance, chips, composer',
+    subtitle: 'Enable skin / system appearance, sidebar, display mode',
     updatedAt: now - 26 * HOUR,
     cwd: '/projects/ds-hentai',
     model: 'DeepSeek Chat',
@@ -134,7 +156,7 @@ export const SESSIONS = [
     cwd: '/projects/playground',
     model: 'Static (no API)',
     workspace: 'playground',
-    tags: ['search', 'chat'],
+    tags: ['search'],
     messageCount: 5,
     permission: 'read-only',
     stats: { turns: 3, steps: 3 },
@@ -147,8 +169,8 @@ export const SESSIONS = [
     updatedAt: now - 48 * HOUR,
     cwd: '/tmp',
     model: 'DeepSeek Chat',
-    workspace: '',
-    tags: ['notes', 'skill'],
+    workspace: 'ds-hentai',
+    tags: ['notes'],
     messageCount: 2,
     permission: 'read-only',
     stats: { turns: 1, steps: 1 },
@@ -159,31 +181,31 @@ export const SESSIONS = [
 export const MESSAGES = {
   's-gallery': [
     { role: 'user', text: 'Can the overlay switch Front Page without a real DSH host?' },
-    { role: 'assistant', text: 'In this static demo, yes. Nav, the session table, favorites, and Settings are React state plus localStorage. The gallery chrome is the same overlay the plugin registers on shell.overlay.' },
-    { role: 'user', text: 'What happens if I press Search?' },
-    { role: 'assistant', text: 'The demo appends your prompt and a canned reply. It never calls DeepSeek Harness, an agent runtime, or a model endpoint.' }
+    { role: 'assistant', text: 'In this static demo, yes. Nav, the full-width Front Page, the Workspaces filter, favorites, and Settings are React state plus localStorage. The gallery chrome is the same overlay the plugin registers on shell.overlay, and return-to-session is offered only while a session is open.' },
+    { role: 'user', text: 'Where do I type a message?' },
+    { role: 'assistant', text: 'Use the native composer at the bottom of the session. It sends through the fake host store and appends a canned reply; nothing calls DeepSeek Harness, an agent runtime, or a model endpoint.' }
   ],
   's-css': [
     { role: 'user', text: 'Where do the charcoal tokens live?' },
-    { role: 'assistant', text: 'src/skin.css, scoped under body[data-dsh-exhentai-active="true"]. The demo host applies the plugin THEME dictionary as --dsw-* variables on body, the same way ui-layout would.' }
+    { role: 'assistant', text: 'src/skin.css, scoped under body[data-dsh-exhentai-active="true"]. The demo host applies the plugin THEME dictionary as --dsw-* variables on body, the same way ui-layout would, and the native composer is skinned in place through data-composer-seat, data-composer-card, and data-composer-input.' }
   ],
   's-settings': [
     { role: 'user', text: 'How do I restore the built-in look?' },
-    { role: 'assistant', text: 'Open Settings and choose System appearance, or use the General row inside Host Settings. The native frame underneath stays in the DOM; the overlay unmounts when the skin is off.' }
+    { role: 'assistant', text: 'Open Settings and choose System appearance, or use the General row inside Host Settings. The native frame underneath stays in the DOM and the native composer remains usable; the overlay unmounts when the skin is off.' }
   ],
   's-plan': [
     { role: 'user', text: 'Keep the demo in this repo so src/ updates rebuild the preview.' },
-    { role: 'assistant', text: 'demo/ is only the fake host, fixtures, and a stand-in conversation pane. npm run build:demo embeds the same src/client.js + src/skin.css the plugin ships.' }
+    { role: 'assistant', text: 'demo/ is only the fake host, fixtures, and native composer/sidebar stand-ins with their host hooks. npm run build:demo embeds the same src/client.js + src/skin.css the plugin ships.' }
   ],
   's-agent': [
     { role: 'user', text: 'Run the test suite and open a PR.' },
     { role: 'assistant', text: 'Declined in the static demo. Slash commands and Search only write local messages. Treat this session as a screenshot you can click through.' },
     { role: 'user', text: '/plan' },
-    { role: 'assistant', text: 'Demo: /plan was not sent to an agent. Permission, model, and preset radios only mutate this in-memory store.' }
+    { role: 'assistant', text: 'Demo: /plan was not sent to an agent. The native composer, permission, model, and preset controls only mutate this in-memory store.' }
   ],
   's-search': [
     { role: 'user', text: 'Filter by Favorites and switch to Thumbnail.' },
-    { role: 'assistant', text: 'Use the top nav for Favorites / Popular, the heart on a row to star it, and the Front Page footer dropdown for Minimal through Thumbnail.' }
+    { role: 'assistant', text: 'Use the top nav for Favorites / Popular / Workspaces, the heart on a row to star it, and the Front Page footer dropdown for Minimal through Thumbnail. Search and pagination stay in the gallery until you return to the current session or the host navigates elsewhere.' }
   ],
   's-skill': [
     { role: 'user', text: 'How do I install the real skin?' },
@@ -191,7 +213,7 @@ export const MESSAGES = {
   ]
 }
 
-export const CANNED_REPLY = 'This is the static ds-hentai demo. Navigation, filters, settings, rename/fork/archive, and the composer UI run in the browser only. No DeepSeek Harness, agent, or model API is called.'
+export const CANNED_REPLY = 'This is the static ds-hentai demo. Navigation, filters, settings, rename/fork/archive, and the native composer run in the browser only. No DeepSeek Harness, agent, or model API is called.'
 
 export const COMMAND_REPLY = (line) => (
   `Demo: ${line} was not executed. The real plugin would forward this to the native session; this preview only records it in the transcript.`

@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { createWriteStream } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { root } from '../test/compat/catalog.mjs'
 
 function parseArgs(argv) {
-  const out = { version: '0.2.2-rc.5', port: 43180, url: '', headed: false, plugin: '' }
+  const out = { version: '0.3.0-rc.4', port: 43180, url: '', headed: false, plugin: '' }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--version') out.version = argv[++i]
@@ -81,23 +81,36 @@ async function ensurePnpm(env, work) {
 }
 
 /**
- * DSH >= 0.2.2 raised its minimum runtime to Node 24.9. Failing here with the
- * routing explanation beats npx installing the CLI and the host dying on its
- * engine gate with a stack trace.
+ * DSH >= 0.2.2 requires Node >= 24.9; the 0.2.3+ / 0.3.0 lines require
+ * ^24.22.3 or >=26.13.1. Failing here with the routing explanation beats npx
+ * installing the CLI and the host dying on its engine gate with a stack trace.
  */
 function assertNodeForTarget(version) {
   const label = String(version)
   const match = /^(\d+)\.(\d+)\.(\d+)/.exec(label)
-  if (!match && !/^(latest|next)$/.test(label)) return
-  const target = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [0, 2, 2]
-  const needsNode24 = target[0] > 0 || target[1] > 2 || (target[1] === 2 && target[2] >= 2)
-  if (!needsNode24) return
+  const isTag = /^(latest|next)$/.test(label)
+  if (!match && !isTag) return
+  const target = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [0, 3, 0]
   const node = process.versions.node.split('.').map((part) => Number(part))
-  if (node[0] > 24 || (node[0] === 24 && node[1] >= 9)) return
-  throw new Error(
-    `@deepseek-ai/dsh@${version} requires Node.js >= 24.9 (running ${process.versions.node}); ` +
-    'upgrade Node or pass an older --version'
-  )
+  const atLeast = (major, minor, patch) => node[0] > major
+    || (node[0] === major && (node[1] > minor || (node[1] === minor && node[2] >= patch)))
+  const after022 = target[0] > 0 || target[1] > 2 || (target[1] === 2 && target[2] >= 2)
+  const after023 = target[0] > 0 || target[1] > 2 || (target[1] === 2 && target[2] >= 3)
+  if (after023) {
+    if (!(node[0] === 24 && atLeast(24, 22, 3)) && !atLeast(26, 13, 1)) {
+      throw new Error(
+        `@deepseek-ai/dsh@${version} requires Node.js ^24.22.3 or >=26.13.1 (running ${process.versions.node}); ` +
+        'upgrade Node or pass an older --version'
+      )
+    }
+    return
+  }
+  if (after022 && !atLeast(24, 9, 0)) {
+    throw new Error(
+      `@deepseek-ai/dsh@${version} requires Node.js >= 24.9 (running ${process.versions.node}); ` +
+      'upgrade Node or pass an older --version'
+    )
+  }
 }
 
 function spawnCmd(command, args, options) {
@@ -184,7 +197,7 @@ function waitForHttp(url, timeoutMs, cookie) {
 }
 
 async function stopChild(child) {
-  if (!child || child.killed) return
+  if (!child) return
   const pid = child.pid
   if (process.platform === 'win32' && pid) {
     await run('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: ['ignore', 'ignore', 'ignore'] }).catch(() => {})
@@ -203,8 +216,11 @@ async function stopChild(child) {
   }
 }
 
-async function packPlugin(work) {
-  const packed = await run(bin('npm'), ['pack', '--pack-destination', work, '--json'])
+async function packPlugin(work, env = process.env) {
+  const packEnv = env.DSH_E2E_NPM_CACHE && !env.npm_config_cache
+    ? { ...env, npm_config_cache: env.DSH_E2E_NPM_CACHE }
+    : env
+  const packed = await run(bin('npm'), ['pack', '--pack-destination', work, '--json'], { env: packEnv })
   if (packed.code !== 0) throw new Error(`npm pack failed: ${packed.stderr || packed.stdout}`)
   let filename = ''
   try {
@@ -224,14 +240,29 @@ async function packPlugin(work) {
   return join(work, filename)
 }
 
+async function chromiumInstalled() {
+  try {
+    const { chromium } = await import('playwright')
+    const executable = chromium.executablePath()
+    return typeof executable === 'string' && executable.length > 0 && existsSync(executable)
+  } catch {
+    return false
+  }
+}
+
 async function ensureChromium(env) {
+  // The browser cache is often shared and read-only (or owned by another
+  // user); Playwright's installer takes a directory lock there and retries
+  // for minutes when that lock cannot be created. Reuse an already installed
+  // Chromium instead of invoking the installer.
+  if (await chromiumInstalled()) return true
   const install = await run(bin('npx'), [...npxPrefix(env), 'playwright', 'install', 'chromium'], { env, cwd: root })
   if (install.code !== 0) {
     if (process.env.CI === 'true') throw new Error(`playwright install failed: ${install.stderr || install.stdout}`)
     console.error(`warning: playwright install chromium failed: ${install.stderr || install.stdout}`)
     return false
   }
-  return true
+  return await chromiumInstalled()
 }
 
 /**
@@ -264,7 +295,7 @@ async function primeSession(authUrl, statePath) {
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   if (args.help) {
-    console.log('Usage: node scripts/e2e-dsh.mjs [--version 0.2.2-rc.5|latest] [--plugin ds-hentai@0.7.5] [--port 43180] [--url http://127.0.0.1:3080] [--headed]')
+    console.log('Usage: node scripts/e2e-dsh.mjs [--version 0.3.0-rc.4|latest] [--plugin ds-hentai@0.8.0] [--port 43180] [--url http://127.0.0.1:3080] [--headed]')
     console.log('Env: DSH_E2E_NPM_CACHE=<dir> for a throwaway npm cache; DSH_E2E_KEEP_HOME=1 to keep the temp home.')
     process.exit(0)
   }
@@ -299,7 +330,7 @@ async function main() {
     assertNodeForTarget(args.version)
     await ensurePnpm(env, work)
     const childEnv = { ...env, DSH_HOME: home }
-    const spec = args.plugin || await packPlugin(work)
+    const spec = args.plugin || await packPlugin(work, env)
     const dsh = `@deepseek-ai/dsh@${args.version}`
     console.error(`e2e: ${dsh} plugin add ${spec}`)
     const add = await run(bin('npx'), [...npxPrefix(env), '-y', dsh, 'plugin', '--profile', 'web', 'add', spec], {
@@ -310,7 +341,7 @@ async function main() {
       const offline = /ENOTFOUND|EAI_AGAIN|404|ETIMEDOUT|network/i.test(`${add.stderr}\n${add.stdout}`)
       if (offline && allowOffline) {
         console.error(`e2e skipped: could not install ${dsh}\n${add.stderr || add.stdout}`)
-        process.exit(0)
+        return
       }
       throw new Error(`dsh plugin add failed:\n${add.stderr || add.stdout}`)
     }
@@ -387,7 +418,10 @@ async function main() {
     env.DSH_E2E_URL = url
     env.DSH_E2E_VERSION = args.version
     const code = await runPlaywright(env, args.headed)
-    if (code !== 0) process.exit(code)
+    // Keep the exit code for the process instead of calling process.exit()
+    // here: an immediate exit skips `finally`, orphaning the `dsh web` child
+    // (and its process group) whenever a Playwright assertion fails.
+    if (code !== 0) process.exitCode = code
   } finally {
     log.end()
     await stopChild(child)

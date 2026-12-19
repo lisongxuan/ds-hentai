@@ -6,16 +6,18 @@
 # install of the target DSH, chromium download, cleanup). This workflow is the
 # scheduled half of that promise.
 #
-# Nightly runs the pinned DSH version (0.2.2-rc.5), matching `npm run test:e2e`
-# on a developer machine. Use "Run workflow" with `version` set to `latest` or
-# any published version to probe host drift on demand.
+# Nightly runs the pinned DSH version (0.3.0-rc.4, the default in
+# scripts/e2e-dsh.mjs), matching `npm run test:e2e` on a developer machine.
+# Use "Run workflow" with `version` set to `latest` or any published version to
+# probe host drift on demand.
 #
 # Two host requirements come from DSH itself:
 # - `dsh plugin` is a pnpm forwarder, so pnpm must be installed (GitHub images
 #   do not ship it). The script can also bootstrap Corepack shims, but an
 #   explicit install keeps the nightly deterministic.
-# - DSH 0.2.3-alpha needs Node `^24.22.3` (0.2.2 needs >= 24.9), so the job pins
-#   Node 24.22.3 rather than the Node 20/22 matrix that only builds the plugin.
+# - DSH 0.3.0 (and the 0.2.3-alpha line since alpha.2) requires Node
+#   `^24.22.3 || >=26.13.1`; 0.2.2 requires `>=24.9`. The job pins Node 24.22.3
+#   rather than the Node 20/22 matrix that only builds the plugin.
 #
 # This is deliberately separate from ci.yml: it is slow and network-heavy, so it
 # never gates a pull request.
@@ -29,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'DSH version or dist-tag to test (empty = pinned 0.2.2-rc.5)'
+        description: 'DSH version or dist-tag to test (empty = pinned 0.3.0-rc.4)'
         required: false
         type: string
 

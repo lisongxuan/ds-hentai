@@ -81,7 +81,8 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
 
 .dshDemo_sessionRow,
 .dshDemo_newSession,
-.dshDemo_trigger {
+.dshDemo_trigger,
+.dshDemo_preset {
   display: block;
   width: 100%;
   text-align: left;
@@ -94,20 +95,48 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
 }
 
 .dshDemo_newSession,
-.dshDemo_trigger {
+.dshDemo_trigger,
+.dshDemo_preset {
   border: 2px solid #8d8d8d;
   border-radius: 3px;
   background: #34353b;
   margin: 4px 0;
 }
 
-.dshDemo_sessionRow { border-top: 1px solid rgba(111, 111, 111, 0.3); }
-.dshDemo_sessionRow:nth-child(odd) { background: #363940; }
+.dshDemo_tree { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.dshDemo_workspaceGroup { display: flex; flex-direction: column; }
+.dshDemo_projectRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 4px;
+  color: #d9d9d9;
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+.dshDemo_folder { width: 12px; color: #8f8f8f; font-size: 10px; }
+.dshDemo_projectTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dshDemo_projectRow .dshDemo_title { display: inline; font-size: 11px; font-weight: 700; }
+.dshDemo_rowAction {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #8f8f8f;
+  font: inherit;
+  line-height: 1;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+.dshDemo_rowAction:hover { border-color: #6f6f6f; color: #f1f1f1; }
+.dshDemo_sessionRow { border-top: 1px solid rgba(111, 111, 111, 0.3); padding-left: 20px; }
+.dshDemo_sessionRow:nth-of-type(odd) { background: #363940; }
 .dshDemo_sessionRow:hover,
 .dshDemo_selected { background: #4f535b; }
 
 .dshDemo_title { display: block; font-weight: 700; font-size: 12px; }
-.dshDemo_time { display: block; font-size: 10px; color: #8f8f8f; }
+.dshDemo_time { display: block; font-size: 10px; color: #c2c2c2; }
+.dshDemo_sidebarFoot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
 
 .dshDemo_centerCol {
   position: relative;
@@ -116,6 +145,20 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
   min-width: 0;
   background: #34353b;
 }
+.dshDemo_emptyCenter { align-items: stretch; }
+.dshDemo_emptyState {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.dshDemo_emptyState h1 { margin: 0; font-size: 18px; }
+.dshDemo_emptyState p { margin: 0; color: #8f8f8f; font-size: 12px; max-width: 380px; }
+.dshDemo_emptyState .dshDemo_primary { align-self: center; }
 
 .dshDemo_header {
   position: relative;
@@ -154,12 +197,95 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
 
 .dshDemo_composerSeat {
   display: flex;
-  gap: 8px;
-  padding: 10px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 8px;
   border-top: 1px solid #000;
   background: #3a3d44;
 }
-.dshDemo_composerSeat textarea { flex: 1; min-height: 54px; resize: vertical; }
+.dshDemo_composerCard {
+  width: min(720px, 100%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 6px;
+  border: 1px solid #6f6f6f;
+  border-radius: 10px;
+  background: #2f3035;
+}
+.dshDemo_editorWrap {
+  position: relative;
+  min-height: 44px;
+}
+.dshDemo_composerInput {
+  min-height: 44px;
+  max-height: 168px;
+  overflow: auto;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: inherit;
+  font-size: 12pt;
+  line-height: 1.45;
+}
+.dshDemo_composerPlaceholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #8f8f8f;
+  font-size: 12pt;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.dshDemo_composerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dshDemo_composerTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.dshDemo_add {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #6f6f6f;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dshDemo_composerMeta {
+  padding: 2px 6px;
+  border: 1px solid #4f535b;
+  border-radius: 10px;
+  color: #c2c2c2;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.dshDemo_composerDock {
+  width: min(720px, 100%);
+  display: flex;
+  justify-content: flex-start;
+  font-size: 10px;
+  color: #8f8f8f;
+}
+.dshDemo_draftRail { display: flex; flex-wrap: wrap; gap: 4px; }
+.dshDemo_attach {
+  padding: 1px 6px;
+  border: 1px solid #6f6f6f;
+  border-radius: 8px;
+  font-size: 10px;
+}
 .dshDemo_primary {
   align-self: flex-end;
   min-height: 26px;
@@ -169,6 +295,18 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
   border-radius: 3px;
   color: #f1f1f1;
   cursor: pointer;
+}
+.dshDemo_primary:disabled { opacity: 0.45; cursor: default; }
+.dshDemo_composerRow .dshDemo_primary {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
 }
 
 /* Mirrors DSH's drag handle: an absolutely positioned 8px hit strip on the
@@ -217,15 +355,6 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) .dshDemo_frame {
   font-size: 20px;
   cursor: pointer;
 }
-.dshDemo_workspace {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(480px, calc(100vw - 48px));
-  z-index: 800;
-}
-
 .dshDemo_toast {
   position: fixed;
   right: 16px;
@@ -517,9 +646,29 @@ body:not([data-dsh-exhentai-active="true"]) .dshDemo_composerSeat {
 }
 
 @media screen and (max-width: 800px) {
+  /* Collapsing the side columns also removes their grid tracks: leaving the
+     zero-width track here would auto-place the center column inside it. */
   .dshDemo_frame,
-  .dshDemo_frame.dshDemo_rightOpen { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
+  .dshDemo_frame.dshDemo_rightOpen { grid-template-columns: minmax(0, 1fr); }
   .dshDemo_sidebarCol,
   .dshDemo_detailsCol,
   .dshDemo_rightSidebar { display: none; }
+}
+
+/* The <=800px rule above already drops the fake side columns; give the
+   remaining session column the extra room instead of squeezing its chrome. */
+@media screen and (max-width: 760px) {
+  .dshDemo_header { justify-content: flex-start; padding: 0 44px 0 12px; }
+  .dshDemo_titleRow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dshDemo_composerSeat { padding: 8px 10px 6px; }
+  .dshDemo_user_bubble,
+  .dshDemo_assistant_bubble { width: auto; margin: 8px 10px; text-align: left; }
+  /* The active skin's bubble rule is more specific and keeps justify for the
+     desktop gallery look; narrow host rows stay ragged-right instead. */
+  body[data-dsh-exhentai-active="true"] .dshDemo_thread .dshDemo_user_bubble,
+  body[data-dsh-exhentai-active="true"] .dshDemo_thread .dshDemo_assistant_bubble {
+    width: auto;
+    margin: 8px 10px;
+    text-align: left;
+  }
 }

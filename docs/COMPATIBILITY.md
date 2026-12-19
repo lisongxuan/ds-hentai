@@ -1,30 +1,70 @@
 # Compatibility
 
+## Validation status and history
+
+Validation history is recorded per release and preserved across updates.
+Historical release `0.7.5` was verified through DSH `0.3.0-rc.3`; its scan
+(L2/L3) and the published matrix below are kept unchanged.
+
+The `0.8.0` tree (release date 2026-12-19) passed release validation ahead of
+publication:
+
+- full `npm test` passed, including **49/49 L1**;
+- L2: **0 failures**; DSH `0.3.0-rc.4` and `latest` both report **7/7 CSS
+  adapters**, while older `0.1.x` hosts emit **six best-effort warnings**
+  (not failures) for the newer composer data hooks and `openSession`;
+- L3: an isolated Chromium run against DSH `0.3.0-rc.4` passed **14/14** with
+  **no real model requests**;
+- a packed-tarball re-check in a temporary copy reproduced the build/check,
+  L1 (49/49), and L2 (0 failures, same six old-`0.1.x` warnings) results; its
+  `lib` / `src` / `demo` hashes matched the validated tree, so the L3 result
+  applies to it.
+
+`0.3.0-rc.4` is the configured L3 target in `scripts/e2e-dsh.mjs` and the
+nightly / dispatch workflow (`.github/workflows/compat-e2e.yml`), and is a
+listed L2/L3 host in `test/compat/catalog.json`; the catalog now records
+`verifiedThrough: "0.3.0-rc.4"`. The published matrix below is the preserved
+`0.7.5` scan and is not rewritten by this validation; it will gain a
+`0.3.0-rc.4` row when `npm run test:compat:all` is run again.
+
 ## Supported baseline
 
-- DeepSeek Harness from `0.0.1-rc.5` (first `shell.overlay` gallery host)
-  onward, with no upper bound. Later 0.1.x / 0.2.x / 1.x installs are
-  allowed; later UI drift is fixed when it shows up. Tested pin is
-  `0.2.2-rc.5` (`latest` at the time of writing); it passed an L3 install and
-  the Playwright smoke, and every 0.2.2 rc plus `0.2.3-alpha.1/2` passes the
+- **Verified history (release `0.7.5`):** DeepSeek Harness from `0.0.1-rc.5` (first `shell.overlay` gallery host)
+  onward, with no upper bound. Later 0.1.x / 0.2.x / 0.3.x / 1.x installs are
+  allowed; later UI drift is fixed when it shows up. The historical tested pin was
+  `0.2.2-rc.5`; it passed an L3 install and the Playwright smoke, and every
+  0.2.2 rc plus `0.2.3-alpha.1/2` passes the
   L2 probe with 7/7 CSS adapters and no warnings (the L1/L2 matrix still
-  starts at `0.1.0-rc.6`). The newest preview, `0.2.3-alpha.3`, was probed
-  against the 0.7.4 bundle: L2 reports 7/7 CSS adapters with no missing
-  stable/best-effort needles, and an L3 install + Playwright smoke passes
-  4/4 on Node 24.22.3. DSH 0.2.2 requires Node.js >= 24.9 and its
+  starts at `0.1.0-rc.6`). The newest release, `0.3.0-rc.3` (`latest` at the
+  time of the 0.7.5 scan), was probed against the 0.7.5 bundle: L2 reports 7/7 CSS
+  adapters with no missing stable/best-effort needles (`0.3.0-rc.2` probes
+  the same), and an L3 install + Playwright smoke passes 6/6 on Node 24.22.3.
+  The `0.2.3-alpha.3` preview was probed against the 0.7.4 bundle with the
+  same 7/7 L2 and a 4/4 L3 smoke. DSH 0.2.2 requires Node.js >= 24.9 and its
   `dsh plugin` forwards to pnpm, so the L3 harness provisions both. The
-  `0.2.3-alpha` line raises the Node floor to `^24.22.3` and changes the
-  client bundle layout (styles now mount through the module loader and
-  packages carry `meta().stylesheets`); the skin still passes its smoke
-  there — it keeps injecting its own scoped stylesheet — but that channel is
-  not the pin. `0.0.1-rc.1` / `0.0.1-rc.2` still load as tokens +
-  settings but are outside the install range.
+  `0.2.3-alpha` / `0.3.0` lines raise the Node floor to `^24.22.3` (0.3.0
+  also accepts `>=26.13.1`) and the `0.2.3-alpha` line changes the client
+  bundle layout (styles now mount through the module loader and packages
+  carry `meta().stylesheets`); the skin still passes its smoke there — it
+  keeps injecting its own scoped stylesheet — but that channel is not the
+  pin. `0.0.1-rc.1` / `0.0.1-rc.2` still load as tokens + settings but are
+  outside the install range.
+- **Release `0.8.0` (2026-12-19, validated ahead of publication):** full
+  `npm test` passed with 49/49 L1; L2 reported 0 failures (`0.3.0-rc.4` and
+  `latest` both 7/7 CSS adapters; older `0.1.x` hosts emit six best-effort
+  warnings); isolated Chromium L3 on DSH `0.3.0-rc.4` passed 14/14 with no
+  real model requests; and a packed-tarball re-check in a temporary copy
+  reproduced the build/check, L1, and L2 results with matching
+  `lib`/`src`/`demo` hashes. The local `npm run test:e2e` default and
+  scheduled workflow target are `0.3.0-rc.4` (the job runs on Node 24.22.3).
+  The dictionary/locale, native-composer, gallery, and navigation statements
+  below describe this validated contract.
 - The npm `peerDependencies` string is a `||` chain of prerelease branches
   (one `major.minor.patch` tuple each). A single `>=0.0.1-rc.5` does **not**
   match `0.1.0-rc.6` or `0.1.1-rc.2` — node-semver only admits a prerelease
   when some comparator shares that exact tuple and itself carries a
   prerelease tag. Do not “simplify” the peer range back to a lone `>=`.
-- Node.js 20+ to build/check this plugin; DSH 0.2.2+ itself needs Node.js >= 24.9 at runtime
+- Node.js 20+ to build/check this plugin; DSH 0.2.2+ itself needs Node.js >= 24.9 at runtime (the `0.2.3+` / `0.3.0` lines need `^24.22.3 || >=26.13.1`)
 - Modern Chromium, Firefox, or WebKit with CSS custom properties
 - `shell.overlay` (ui-layout) for the gallery chrome; without it the plugin
   degrades to tokens + scoped CSS + the General settings row
@@ -34,42 +74,146 @@
 The gallery shell (`ChromeOverlay`) never mounts. Missing:
 
 - Top nav (Front Page, New Session, Popular, Workspaces, Favorites, Settings)
-- Front Page session table / thumbnail grid, category chips, favorites
-- Skin search composer (Search / Clear / Model / Access / …)
+- Front Page session table / thumbnail grid, category chips, Workspaces gallery filter, favorites, pagination, and return-to-current-session control
 - Overlay Settings pane (the native **Settings → General** row still works)
 
-Still present: charcoal `--dsw-*` tokens, scoped bubble/row decorations, the
-General master switch, and reversible uninstall. Native sidebar and composer
-stay visible; layout-hiding CSS only applies when `.dsh-ex-chrome` is in the
-document.
+Still present: charcoal `--dsw-*` tokens, scoped conversation/sidebar
+decorations, the native-composer skin (when the host exposes the composer data
+hooks), the General master switch, and reversible uninstall. The native
+composer is never hidden or replaced, with or without `shell.overlay`;
+layout-hiding CSS only applies when `.dsh-ex-chrome` is in the document. The
+legacy `ds-hentai:composer` preference has no effect on any host.
 
 ## Stable and best-effort layers
 
 - **Stable:** `dsh.bundle`, `dsh.client`, `ctx.theme.register`, `ctx.theme.setTheme`,
-  `theme/change`, `settings.general.item`, and the documented `--dsw-*` tokens.
+  `ctx.theme.getTheme`, `theme/change`, `settings.general.item`, and the
+  documented `--dsw-*` tokens. The skin no longer overrides
+  `--dsw-font-family`: root and main content inherit the host font, while the
+  gallery chrome and right sidebar keep their local ExHentai stack. It keeps
+  semantic error/success/warn tokens alongside the 0.3
+  sidebar/card/menu/preview tokens.
 - **Best effort:** `ctx.locale.register` / `bind` / `locale/change` for settings
   copy (`zh` / `en`). Without the locale service, settings fall back to the
-  browser language. `shell.overlay` chrome; hashed CSS-module suffix selectors such as
-  `[class$="_bubble"]`, `[class*="_sessionRow"]`, `:has()` title-bar rules;
-  native-control adapters (send / attach / settings / new session) that match
-  by accessible name or `_primary` / `textarea` / `input[type=file]`;
-  `useSessions` / `ctx.sessions` / `ctx.workspaces` / `ctx.connection` when those faces
-  exist. DSH 0.2.x moved Settings into the account menu, so **Open Host
-  Settings** opens that menu and picks the entry (the menu is portalled outside
-  `#root`). A DSH UI refactor can reduce decorative and adapter fidelity, but the
-  native token palette and settings switch continue to work.
+  browser language. `shell.overlay` chrome; hashed CSS-module suffix selectors
+  such as `[class$="_bubble"]`, `[class*="_sessionRow"]`, `[class*="_sidebarCol"]`,
+  `:has()` title-bar rules. Native composer styling depends on the host composer
+  data hooks (`[data-composer-seat]`, `[data-composer-card]`,
+  `[data-composer-input]`, `[data-composer-dock]`); on a host without those
+  hooks the native composer still works and stays visible, but receives only
+  the legacy `_composerSeat` / `_card` class fallback or generic scoped editor
+  rules. Gallery navigation prefers the workspace
+  navigation service (`ctx.uiWorkspace`: `openSession`, `startSession`,
+  `forkSession`, `archiveSession`); hosts without it fall back to
+  `ctx.sessions` / `ctx.workspaces` calls and, where those are also absent, to
+  the native DOM row. Workspace filtering reads `useWorkspaces` /
+  `ctx.workspaces` and degrades to an unfiltered gallery when no workspace
+  snapshot exists. External navigation and host-page detection rely on host
+  signals such as `ctx.layout.panelInfo` and observed session/selection changes;
+  if a host exposes no usable signal, the overlay cannot detect that navigation
+  and may remain until the user leaves it from the top nav or the host changes
+  the current session. Entering the gallery or overlay settings calls the
+  host `beginHostNavigation` hook (backed by optional
+  `ctx.layout.beginNavigation()`) to fence pending host navigation without
+  cancelling running work; an asynchronous gallery-row open resolves only if
+  the user has not moved to another overlay view meanwhile. When a host main panel is active
+  (`data-dsh-exhentai-native-page="true"`), the gallery pane and footer are
+  hidden while the top nav stays; the web shell clears only the
+  footer-reserved bottom padding and keeps the 32px top band so the fixed nav
+  does not cover the panel header. Theme host-sync detection additionally
+  reads the optional `ctx.configForms` (`ui-theme` snapshot,
+  `value.preference`, `revision`) or legacy `ctx.settingsScope` (`ui-theme`
+  namespace snapshot, `value.preference`) evidence described below. The
+  dialog/sidebar rules rely on best-effort host hooks such as
+  `data-shortcut-modal="settings"` / `"sidebar"`, `[data-sidebar-mask]`, and
+  `[data-sidebar-opener]`; third-party plugin dialogs and onboarding modals are
+  intentionally left to the host's own token styling. DSH 0.2.x
+  moved Settings into the account menu, so **Open Host Settings** opens that
+  menu and picks the entry (the menu is portalled outside `#root`). A DSH UI
+  refactor can reduce decorative and adapter fidelity, but the native composer,
+  native token palette, and settings switch continue to work. Older `0.1.x`
+  hosts emitting best-effort L2 warnings for the newer composer data hooks or
+  `openSession` stay supported through the documented fallbacks.
+
+## Theme lifecycle and external switches
+
+- There is **no startup stabilization window or timeout-based retry**. On
+  enable/disable the skin re-baselines the host's durable theme-settings
+  evidence; on every `theme/change` it reads the current evidence — the
+  optional `ctx.configForms` (or `ctx.get('configForms')`) `ui-theme` form
+  (`snapshot`, `value.preference`, `revision`) or the legacy
+  `ctx.settingsScope` / `ctx.get('settingsScope')` `ui-theme` namespace
+  (`snapshot`, `value.preference`), in a `ready` / `unavailable` state — and
+  compares it with the previously observed snapshot, revision, and
+  preference.
+- A non-self, non-skin `theme/change` while the skin is enabled is a host sync
+  only when all of these hold: the settings snapshot or `revision` actually
+  refreshed since the previous observation; the durable `value.preference`
+  did **not** change; the event's `snapshot.preference` equals that durable
+  value (a durable third-party preference counts as well as a built-in); and
+  the evidence is ready. A matching host sync records built-in
+  `previous-theme` when applicable and retries switching to the skin. This
+  covers a cold start once the host refreshes its settings snapshot and
+  re-emits the durable preference, and unrelated host settings writes at any
+  time (a settings write makes the host's `ThemeRuntime.adopt()` re-emit the
+  unchanged durable preference with a refreshed snapshot/revision). Hosts
+  exposing neither evidence source never retry.
+- Every other non-skin event is a deliberate external switch and wins: a
+  changed durable preference (an explicit Appearance write), a matching event
+  with no snapshot/revision refresh, a third-party or mismatched event
+  without matching host evidence, or a host with no evidence. The skin clears
+  any pending retry, schedules no timer or re-assert on `theme/change`,
+  removes its active marker, stores `ds-hentai:enabled=off`, and updates
+  `ds-hentai:previous-theme` to the chosen built-in preference when the
+  snapshot carries one.
+- Built-in preferences written by the skin's own switch are tracked
+  (`selfThemeWriteTargets`): the host's write echo after a fast
+  disable/re-enable or a skin appearance write (the durable preference moves
+  to the skin-written built-in value with a refreshed snapshot/revision) is
+  recognized as skin sync, not as an external Appearance change.
+- The explicit **Settings → General** master buttons drive
+  `ctx.theme.setTheme`: Enable applies the skin, System appearance restores
+  `previous-theme`. The appearance radios only record the built-in preference
+  used when the skin is off. Disabling and disposing clean up the stylesheet, body/html
+  markers, subscribers, and timers; a stale `data-dsh-exhentai-composer`
+  attribute from an older build is removed defensively.
 
 ## Responsive and accessibility behavior
 
-- At widths up to 800 px, the base font size is relaxed and the Action column
-  hides.
+- At widths up to 800 px, the Action column hides, gallery controls use
+  compact sizing, and the top nav becomes one horizontally scrollable row with
+  the return-to-session button pinned first. At 640 px the category chips wrap
+  into a compact ~76×24 grid, the search row stays compact, the
+  Workspaces filter and pagination wrap, and table cells use narrow spacing.
+- When the left sidebar is hidden (explicit `ds-hentai:native-sidebar=off` or
+  the full-width gallery/Settings pages), the narrow-screen drawer mask and
+  opener (`[data-sidebar-mask]`, `[data-sidebar-opener]`) are removed with
+  it, and the narrow sidebar drawer (`role="dialog"`,
+  `data-shortcut-modal="sidebar"`) stays hidden with the column instead of
+  being treated as a modal. An explicit left-sidebar `off` leaves the native
+  right sidebar column, track, and controls untouched. On session view with
+  the sidebar on, the narrow drawer works normally; if it is open when the
+  user enters the full-width gallery, the mask and sidebar hide and returning
+  to the session restores the host's drawer state.
+- The native composer stays visible and interactive at narrow widths; the
+  gallery and its top-bar controls do not cover the composer's
+  `[data-composer-seat]` / `[data-composer-card]` region, and the native
+  editor is never hidden or replaced by the skin.
 - `prefers-reduced-motion: reduce` disables decorative transitions and
   animations.
 - `forced-colors: active` removes cosmetic box-shadows and restores
   system-colored borders.
 - Overlay controls are labeled (`aria-label` / `aria-pressed` / `aria-current`
-  / `aria-selected`). The native send path remains the conversation control
-  path.
+  / `aria-selected`), including workspace filters, gallery view controls, and
+  the return-to-current-session button (which is omitted when there is no
+  current session). The native composer/send path remains the conversation
+  control path.
+- Dialog styling is scoped to the host Settings dialog
+  (`data-shortcut-modal="settings"`, or older hosts' dialog inside the left
+  sidebar column) and its button/disabled overrides. Third-party plugin
+  dialogs and host onboarding modals keep the host's token-driven look; the
+  skin's own `.dsh-ex-modal` Rename dialog keeps its separate overlay/box, and
+  a hidden left column does not clip a host Settings dialog mounted inside it.
 - The skin makes no runtime image or network request. Nav chevrons are CSS
   triangles, not the reference site's `mr.gif`.
 
@@ -107,12 +251,19 @@ Gallery chrome stays in `shell.overlay` (no `document.body` portal) as
   band; `dsh web` never sets `data-dsh-exhentai-window`, so that strip is
   `display: none`.
 
-Overlay pages (Front Page, Settings, …) hide both the official
-`[class*="_sidebarCol"]` and Desktop's `dshDesktopSidebar*` / `SidebarSurface`
-column (the leftover rail on extended). The native sidebar only shows on the
-session surface when the Chat/Trajectory option is on. That overlay-page hide
-is the same in `dsh web`; session-with-sidebar and all other browser layout
-rules are unchanged.
+Overlay pages (Front Page, Settings, …) hide the official
+`[class*="_sidebarCol"]` and `_rightbarCol` / `_detailsCol` columns as well as
+Desktop's `dshDesktopSidebar*` / `SidebarSurface` surfaces; the official
+columns are collapsed to width 0 (not `display: none`) so host dialogs
+mounted there can still be pulled out, and the narrow-screen drawer mask and
+opener are removed. On the session surface the native left sidebar shows when
+the Chat/Trajectory option is on and the stored
+`ds-hentai:native-sidebar` preference is not `off`; an explicit `off` hides
+only the left sidebar column, drawer mask/opener, and resize handles, leaving
+the right sidebar's column, track, and controls untouched while the center
+column spans the first two tracks without a gutter. The overlay-page hide is
+the same in `dsh web`; session-with-sidebar and all other browser layout rules
+are unchanged.
 
 The overlay uses `pointer-events: none !important` and must **not** set
 `-webkit-app-region` on `.dsh-ex-chrome`. A live install shows
@@ -120,7 +271,7 @@ The overlay uses `pointer-events: none !important` and must **not** set
 
 ## Recovery
 
-Use **Settings → General → ExHentai dark gallery skin / ExHentai 深色画廊皮肤 → System appearance / 系统外观**. If the settings
+Use **Settings → General → DsHentai dark gallery skin / DsHentai 深色画廊皮肤 → System appearance / 系统外观**. If the settings
 UI cannot be opened, removing the plugin and restarting DSH removes every
 effect:
 
@@ -129,17 +280,28 @@ dsh plugin --profile web remove ds-hentai
 dsh web
 ```
 
-The table below is the last complete `npm run test:compat:all` scan and is
-regenerated by that command. `npm run test:compat` additionally probes the
-explicit hosts listed in `test/compat/catalog.json` (the 0.2.2 rcs plus
-`0.2.3-alpha.3`); the pin/`latest` probe reports 7/7 CSS adapters with no
-warnings, and the L3 install + Playwright smoke runs against the pin above.
+The table below is the last complete `npm run test:compat:all` scan, run for
+release `0.7.5`, and is regenerated by that command. It is preserved
+validation history; it predates the `0.3.0-rc.4` catalog entry and is not
+expanded by the `0.8.0` validation. `test/compat/catalog.json` lists
+`0.3.0-rc.4` as an L2/L3 host and records `verifiedThrough: "0.3.0-rc.4"`.
+`npm run test:compat` additionally probes the explicit hosts listed in the
+catalog (the 0.2.2 rcs, `0.2.3-alpha.3`, `0.3.0-rc.2/rc.3/rc.4`, and
+`latest`). On the `0.8.0` tree, L2 reports 0 failures: 7/7 CSS adapters for
+`0.3.0-rc.4` and `latest`, plus six best-effort warnings on older `0.1.x`
+hosts. Historically the pin/`latest` probe reported 7/7 CSS adapters with no
+warnings and the L3 install + Playwright smoke passed 6/6 against
+`0.3.0-rc.3` on the 0.7.5 bundle; the `0.8.0` tree's isolated Chromium L3
+passes 14/14 on `0.3.0-rc.4` with no real model requests, and a
+packed-tarball re-check in a temporary copy reproduced build/check, L1, and
+L2 with matching hashes. The local `npm run test:e2e` default and scheduled
+workflow target are `0.3.0-rc.4`.
 
 <!-- compat-matrix:start -->
 
 ## Published DSH matrix
 
-Scanned `@deepseek-ai/dsh` on 2026-11-23T12:07:16.883Z (plugin `0.7.3`).
+Scanned `@deepseek-ai/dsh` on 2026-12-17T10:21:41.770Z (plugin `0.7.5`).
 L2 packs the matching `@deepseek-ai/dsh-client-*` packages for each CLI version.
 L1 runs the plugin against the capability face inferred from that L2 result (same fixtures as `npm run test:l1`).
 Regenerate with `npm run test:compat:all`.
@@ -194,6 +356,12 @@ Regenerate with `npm run test:compat:all`.
 | `0.2.2-rc.5` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
 | `0.2.3-alpha.1` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
 | `0.2.3-alpha.2` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.2.3-alpha.3` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.2.3-alpha.4` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.3.0-alpha.1` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.3.0-rc.1` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.3.0-rc.2` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
+| `0.3.0-rc.3` | gallery | full-rc6 | pass | pass | yes | yes | 7/7 |
 
 - **gallery** — stable APIs + `shell.overlay`; gallery chrome is expected.
 - **tokens + settings** — stable APIs present, no `shell.overlay`; plugin must keep the palette and General switch.
@@ -208,9 +376,9 @@ best-effort probes warn (or assert a clean degrade) and do not block a PR.
 
 | Layer | Command | What it covers |
 | ----- | ------- | -------------- |
-| L1 | `npm test` (includes `npm run test:l1`) | jsdom + mock Cordis faces: `full-rc6`, `no-overlay`, `no-locale`, `no-sessions`. Theme register, General row, overlay try/catch, markers, dispose. |
-| L2 | `npm run test:compat` | Resolve pin/`latest` from `@deepseek-ai/dsh`, then `npm pack` matching `@deepseek-ai/dsh-client-*` packages. Stable strings must remain; CSS-module suffixes (`_sessionRow`, `_bubble`, …) and `shell.overlay` warn if missing. Offline local runs skip instead of failing; CI does not. |
-| L1+L2 matrix | `npm run test:compat:all` | Every published `@deepseek-ai/dsh` version. Writes the matrix in this file; it never touches `package.json` (the field `dshCompatibility` was removed in `0.7.0`). |
-| L3 | `npm run test:e2e` | Temporary `DSH_HOME`, `npx @deepseek-ai/dsh@<ver> plugin --profile web add ./ds-hentai-*.tgz`, `dsh web --no-open --host 127.0.0.1`, Playwright smoke. `dsh plugin` is a pnpm forwarder, so the script bootstraps a Corepack pnpm shim when PATH has none (the nightly job installs pnpm explicitly); the pin `0.2.2-rc.5` needs Node >= 24.9. Dismisses the 0.2.x preview / onboarding dialogs, then checks chrome, Front Page, that clicking a gallery row opens its conversation (two blank sessions are seeded through the host RPC), and that **Open Host Settings** reaches the native General row. Nightly / `workflow_dispatch` in `.github/workflows/compat-e2e.yml`. |
+| L1 | `npm test` (includes `npm run test:l1`) | jsdom + mock Cordis faces: `full-rc6`, `no-overlay`, `no-locale`, `no-sessions`. Theme register and General row; overlay try/catch, markers, Desktop inset, dispose; native composer stays mounted/unobstructed with no composer mode or send bridge and the legacy `ds-hentai:composer` value ignored; native sidebar default and explicit preference; theme host sync only with an actual snapshot/revision refresh and an unchanged durable preference (built-in or durable third-party), cold start without a refresh yields, changed preference or no evidence yields and is not reclaimed, and a fast disable/re-enable treats the host write echo as skin sync; full-width gallery search/pagination/scroll/return-to-session; Front Page retains filter/page/scroll from a session and resets them from the gallery or Settings; empty-profile baseline and external selection; pending host navigation and slow async openSession are superseded without cancelling work; external session/panel navigation exits the gallery; Workspaces gallery filter; `uiWorkspace` New/Fork/Archive paths and legacy fallbacks. **Release 0.8.0: 49/49 passed in full `npm test`.** |
+| L2 | `npm run test:compat` | Preflights the catalog (composer hooks, workspace filter, current-session selectors, `uiWorkspace` and composer `data-*` needles must stay), resolves pin/`latest` from `@deepseek-ai/dsh`, then `npm pack` matching `@deepseek-ai/dsh-client-*` packages. Stable strings must remain; CSS-module suffixes (`_sessionRow`, `_bubble`, …) and best-effort host hooks warn if missing. Offline local runs skip instead of failing; CI does not. **Release 0.8.0: 0 failures; `0.3.0-rc.4` and `latest` 7/7 CSS adapters; six best-effort warnings on older `0.1.x` hosts.** |
+| L1+L2 matrix | `npm run test:compat:all` | Every published `@deepseek-ai/dsh` version. Writes the matrix in this file; it never touches `package.json` (the field `dshCompatibility` was removed in `0.7.0`). The matrix above is the preserved 0.7.5 scan; re-run `npm run test:compat:all` to extend it with `0.3.0-rc.4` (current `0.3.0-rc.4` results are recorded in Validation status and the L2/L3 rows). |
+| L3 | `npm run test:e2e` | Temporary `DSH_HOME`, `npx @deepseek-ai/dsh@<ver> plugin --profile web add ./ds-hentai-*.tgz`, `dsh web --no-open --host 127.0.0.1`, Playwright smoke. `dsh plugin` is a pnpm forwarder, so the script bootstraps a Corepack pnpm shim when PATH has none (the nightly job installs pnpm explicitly); `0.2.2` needs Node >= 24.9 and the `0.2.3+` / `0.3.0` lines need `^24.22.3 || >=26.13.1`. Dismisses preview/onboarding dialogs when present, then checks: plugin applies with the legacy composer dock gone; Front Page is full width and has no composer-mode setting; one skinned native editor is visible with host plugin slots unobstructed; attachments use the host draft slot and release cleanly; gallery search/page/scroll/return, Front Page restoring state from a session and resetting it from the gallery/Settings; Workspaces gallery filter; New Session; Fork refusal notice staying in the gallery; Archive staying on the list and dropping Return when no session is current; external host panel/session switches collapsing the gallery; native sidebar default and explicit-off persistence; an external Appearance switch not reclaimed and native General re-enabling the skin; Open Host Settings; and a narrow 390 px viewport where the native composer stays unoccluded. **Release 0.8.0: isolated Chromium L3 on `0.3.0-rc.4` passed 14/14 with no real model requests**; a packed-tarball re-check in a temporary copy reproduced build/check, L1, and L2 with matching hashes (historical 0.7.5 bundle: 6/6 on `0.3.0-rc.3`). Local and scheduled workflow target: `0.3.0-rc.4`. Nightly / `workflow_dispatch` in `.github/workflows/compat-e2e.yml`. |
 
 L3 binds only to loopback and deletes the temporary home unless `DSH_E2E_KEEP_HOME=1`. It does not need a live LLM. Point at an already running GUI with `--url http://127.0.0.1:3080`.

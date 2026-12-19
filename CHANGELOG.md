@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.8.0
+
+_Release date: 2026-12-19._
+
+- **One native composer, skinned in place.** The separate skin composer dock
+  is gone: no `ComposerDock`, no skin-vs-native composer setting, and no
+  send/attachment/reference/queue/stop bridge. The native composer is the only
+  input; the skin paints the host's `data-composer-seat` /
+  `data-composer-card` / `data-composer-input` / `data-composer-dock` hooks in
+  place (with legacy `_composerSeat` / `_card` fallbacks) without hiding or
+  covering them, so host controls for models, access mode, commands, and
+  attachments stay usable. A stored `ds-hentai:composer` value is ignored
+  (not read, written, or deleted), and attachments stay on the host's own
+  draft slots.
+- **Theme sync is evidence-only.** The 2.5 s startup window and timer-based
+  retry are gone. A non-skin `theme/change` counts as host sync only when the
+  host settings snapshot/revision actually refreshed while the durable
+  preference stayed unchanged (built-in or durable third-party preference);
+  only then does the skin retry. A changed durable preference, a matching
+  event with no refresh, a third-party event without evidence, or no host
+  settings evidence is an external switch: the skin turns off
+  (`ds-hentai:enabled=off`), records the chosen built-in `previous-theme`, and
+  never reclaims the theme. Echoes of the skin's own built-in preference
+  writes are tracked (`selfThemeWriteTargets`) so a fast disable/re-enable is
+  not misread as an external change.
+- **Gallery and Workspaces navigation.** Front Page is full width and keeps
+  filter, workspace selection, search, 25-row page, and scroll state in
+  memory. Returning from a session via Front Page restores that state;
+  clicking Front Page from the gallery or Settings resets to all sessions,
+  page 1, and top scroll (category chips are kept). Workspaces is a gallery
+  filter over the host workspace list (`[data-dsh-exhentai-workspace]`), not a
+  native panel jump. New Session / Fork / Open prefer `ctx.uiWorkspace`
+  (`startSession`, `forkSession` + `openSession`, `openSession`) and Archive
+  prefers `uiWorkspace.archiveSession`, with legacy
+  `sessions`/`workspaces`/DOM fallbacks. Archive leaves the list open and
+  removes the archived row; failures show a dismissible error notice instead
+  of switching to an empty session. The return-to-session control
+  (`.dsh-ex-current-session`) appears only when a current session exists.
+- **External navigation and race safety.** Host-driven session selection or an
+  active host panel collapses the gallery back to the session and yields the
+  panel; an initially empty profile establishes its baseline on first mount.
+  Entering the gallery or Settings calls `ctx.layout.beginNavigation()`
+  through the `beginHostNavigation` hook to fence pending host navigation, and
+  a slow asynchronous row open no longer pulls the user out after they changed
+  views. Running sessions and creation work are never cancelled.
+- **Sidebars, dialogs, and layout isolation.** The native left sidebar is shown
+  and skinned by default. An explicit `ds-hentai:native-sidebar=off` now hides
+  only the left column (plus the narrow-screen drawer mask/opener and resize
+  handles); the native right sidebar column, track, and controls stay
+  untouched. Gallery and Settings pages hide both sidebar columns for the
+  full-width layout. Only the host Settings dialog
+  (`data-shortcut-modal="settings"`, or the legacy sidebar-mounted non-drawer
+  dialog) gets the ExHentai stuffbox; third-party plugin dialogs and
+  onboarding keep host tokens, and the narrow-screen sidebar drawer
+  (`data-shortcut-modal="sidebar"`) is not treated as a modal. The native-page
+  state keeps the 32px top nav band and removes only the footer band;
+  800/640 px responsive rules, focus states, reduced-motion, and
+  forced-colors handling were reworked, and `chips=off` now neutralizes the
+  gallery category pills.
+- **Host compatibility and theming.** Removed the `--dsw-font-family`
+  override: root and main content inherit host fonts, while the gallery chrome
+  and right sidebar keep their local ExHentai stack. Added 0.3
+  sidebar/card/menu/preview tokens while keeping semantic
+  error/success/warn colors. The `react` peer now accepts
+  `^18.2.0 || ^19.0.0`; `@deepseek-ai/dsh-client-runtime` remains an optional
+  peer/injection for older hosts. The catalog preflight and probes require
+  the native composer hooks and `uiWorkspace` methods, and L3 now targets DSH
+  `0.3.0-rc.4` (Node `^24.22.3 || >=26.13.1`) with matching e2e/workflow pins.
+- **Demo, previews, and build.** The static demo now renders the native
+  composer/sidebar hooks, workspace/session navigation, and the new gallery
+  interactions; `docs/preview*.png` were refreshed. `build:demo` writes files
+  by content instead of copying metadata (avoiding EPERM on ACL/FUSE shares)
+  and accepts `--out` / `DEMO_OUT_DIR` for alternate preview output.
+- **Verification.** Full `npm test` passes (49/49 L1). L2 reports 0 failures:
+  `0.3.0-rc.4` and `latest` are both 7/7 CSS adapters, while older `0.1.x`
+  hosts emit six best-effort warnings (not failures). Isolated Chromium L3 on
+  DSH `0.3.0-rc.4` passes 14/14 with no real model requests. A packed-tarball
+  re-check in a temporary copy reproduced the build/check, L1, and L2 results
+  with matching `lib`/`src`/`demo` hashes, so that L3 result applies to the
+  validated tree. `test/compat/catalog.json` records
+  `verifiedThrough: 0.3.0-rc.4`; the historical 0.7.5 validation and published
+  matrix remain in `docs/COMPATIBILITY.md`.
+
 ## 0.7.5
 
 - **Native host pages no longer get covered by the session chrome.** DSH 0.2.3

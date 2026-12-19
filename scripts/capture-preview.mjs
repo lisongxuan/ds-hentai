@@ -1,17 +1,23 @@
 import { chromium } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // README / storefront screenshots from the static demo. Serve first: npm run preview
-// Uses the local Edge/Chrome channel so Playwright's bundled browser is not required.
+// Uses Playwright's Chromium; set SHOT_DIR to write a review copy elsewhere
+// without touching the checked-in docs/preview-*.png files.
+// The demo host renders the new native composer (data-composer-seat/card/input),
+// the sidebar row hooks, and the right-sidebar hooks the skin targets.
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const url = process.env.DEMO_URL || 'http://127.0.0.1:4173/'
+const outDir = process.env.SHOT_DIR ? resolve(process.env.SHOT_DIR) : resolve(root, 'docs')
+mkdirSync(outDir, { recursive: true })
 const shots = {
-  session: resolve(root, 'docs/preview-session.png'),
-  index: resolve(root, 'docs/preview.png'),
-  settings: resolve(root, 'docs/preview-settings.png'),
-  sidebar: resolve(root, 'docs/preview-sidebar.png')
+  session: resolve(outDir, 'preview-session.png'),
+  index: resolve(outDir, 'preview.png'),
+  settings: resolve(outDir, 'preview-settings.png'),
+  sidebar: resolve(outDir, 'preview-sidebar.png')
 }
 
 const hideDemoBanner = `
@@ -23,7 +29,7 @@ const hideDemoBanner = `
   }
 `
 
-const browser = await chromium.launch({ channel: 'msedge' }).catch(() => chromium.launch({ channel: 'chrome' }))
+const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage({
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: 2,
@@ -41,18 +47,18 @@ if (!(await page.locator('.dshDemo_thread').isVisible().catch(() => false))) {
   await page.locator('.dshDemo_thread').waitFor({ state: 'visible' })
 }
 
-await page.locator('.dsh-ex-composer').waitFor({ state: 'visible' })
+await page.locator('[data-composer-seat] [data-composer-card] [data-composer-input]').waitFor({ state: 'visible' })
 await page.locator('.dshDemo_thread').waitFor({ state: 'visible' })
 await page.waitForTimeout(400)
 await page.screenshot({ path: shots.session, type: 'png' })
 console.log(`wrote ${shots.session}`)
 
-// Right sidebar: the composer chips open the native panes, so drive one and
-// then return to the guide (Start) tab for the shot. Close it again so the
-// remaining screenshots keep their single-column look.
-await page.locator('.dsh-ex-links button').filter({ hasText: /^Workspace files$/ }).first().click()
+// Right sidebar: drive the host's native opener, then capture the dockkit
+// guide side by side with the session. Close it again so the remaining
+// screenshots keep their single-column look.
+await page.locator('.dshDemo_header [aria-label="Open right sidebar"]').first().click()
 await page.locator('[data-sidebar-right-panel][data-sidebar-right-open="true"]').waitFor({ state: 'visible' })
-await page.locator('[data-dockkit-tab]').first().click()
+await page.locator('[data-sidebar-right-guide] [data-sidebar-right-guide-entry]').first().waitFor({ state: 'visible' })
 await page.waitForTimeout(400)
 await page.screenshot({ path: shots.sidebar, type: 'png' })
 console.log(`wrote ${shots.sidebar}`)

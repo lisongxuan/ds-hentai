@@ -11,25 +11,16 @@ const REGION_KEY = 'ds-hentai:region';
 const CATS_KEY = 'ds-hentai:cats';
 const SIDEBAR_KEY = 'ds-hentai:native-sidebar';
 const RIGHT_SIDEBAR_KEY = 'ds-hentai:native-right-sidebar';
-const COMPOSER_KEY = 'ds-hentai:composer';
 const BUILTIN_THEMES = new Set(['light', 'dark', 'system']);
-const COMPOSER_MODES = Object.freeze(['skin', 'native']);
 const DEFAULT_PRESETS = Object.freeze([
   { id: 'standard', label: 'Standard mode' },
   { id: 'code', label: 'PTC mode' },
   { id: 'minimal', label: 'Minimal mode' },
   { id: 'creator', label: 'Creator mode' }
 ]);
-const SLASH_COMMANDS = Object.freeze([
-  { id: 'compact', hint: 'Compact older conversation history' },
-  { id: 'export', hint: 'Download this Session log as a ZIP archive' },
-  { id: 'feedback', hint: 'Record feedback about this session' },
-  { id: 'goal', hint: 'Set or view the goal for a long-running task' },
-  { id: 'permission', hint: 'Switch the permission preset' },
-  { id: 'plan', hint: 'Enter or leave plan mode' },
-  { id: 'model', hint: 'Select the model for this conversation' }
-]);
 const CSS = __EXHENTAI_CSS__;
+const PAGE_SIZE = 25;
+const ACTION_NOTICE_MS = 8000;
 
 const MODES = Object.freeze(['minimal', 'minimalplus', 'compact', 'extended', 'thumbnail']);
 const MODE_OPTIONS = Object.freeze([
@@ -73,7 +64,7 @@ const CATEGORIES = Object.freeze([
 const LOCALE_NS = 'ds-hentai';
 const SETTINGS_ZH = Object.freeze({
   'skin.title': 'DsHentai 深色画廊皮肤',
-  'skin.desc': '画廊导航、表格会话、搜索式发送与状态脚；关闭后恢复切换前的系统外观。',
+  'skin.desc': '画廊导航、表格会话、原生输入框换肤与状态脚；关闭后恢复切换前的系统外观。',
   'skin.enable': '启用皮肤',
   'skin.system': '系统外观',
   'chips.title': '分类彩色标签',
@@ -88,15 +79,10 @@ const SETTINGS_ZH = Object.freeze({
   'sidebar.show': '显示',
   'sidebar.hide': '隐藏',
   'rightbar.title': '原生右侧边栏',
-  'rightbar.desc': '显示 DSH 右侧边栏（工作区文件 / 新建终端所在面板）。默认显示；输入框旁的 Workspace files / New terminal 按钮也能按需直接打开某个面板。',
-  'rightbar.hint': '默认显示；关闭后隐藏原生入口，只保留按需打开面板的按钮。',
+  'rightbar.desc': '显示 DSH 右侧边栏（工作区文件 / 新建终端所在面板）。默认显示。',
+  'rightbar.hint': '默认显示；关闭后隐藏原生右侧边栏入口。',
   'rightbar.show': '显示',
   'rightbar.hide': '隐藏',
-  'composer.title': '对话输入框',
-  'composer.desc': '皮肤搜索坞与原生输入卡二选一；选原生时不显示皮肤输入框。',
-  'composer.hint': '只显示一种输入框，另一种会隐藏。',
-  'composer.skin': '皮肤输入框',
-  'composer.native': '原生输入框',
   'mode.prompt': '希望首页和搜索页使用哪种显示模式？',
   'mode.minimal': 'Minimal',
   'mode.minimalplus': 'Minimal+',
@@ -129,7 +115,7 @@ const SETTINGS_ZH = Object.freeze({
 });
 const SETTINGS_EN = Object.freeze({
   'skin.title': 'DsHentai dark gallery skin',
-  'skin.desc': 'Gallery nav, session table, search-style send, and status footer. Turning off restores the previous system appearance.',
+  'skin.desc': 'Gallery nav, session table, native composer skinning, and status footer. Turning off restores the previous system appearance.',
   'skin.enable': 'Enable skin',
   'skin.system': 'System appearance',
   'chips.title': 'Category color chips',
@@ -144,15 +130,10 @@ const SETTINGS_EN = Object.freeze({
   'sidebar.show': 'Show',
   'sidebar.hide': 'Hide',
   'rightbar.title': 'Native right sidebar',
-  'rightbar.desc': 'Show the DSH right sidebar (the workspace files / terminal panes). On by default; the Workspace files and New terminal buttons next to the composer can also open a pane directly.',
-  'rightbar.hint': 'Shown by default. Turning it off hides the native entry point and keeps only the on-demand pane buttons.',
+  'rightbar.desc': 'Show the DSH right sidebar (the workspace files / terminal panes). On by default.',
+  'rightbar.hint': 'Shown by default. Turning it off hides the native right-sidebar entry point.',
   'rightbar.show': 'Show',
   'rightbar.hide': 'Hide',
-  'composer.title': 'Composer',
-  'composer.desc': 'Choose the skin search dock or the native composer. The other is hidden.',
-  'composer.hint': 'Choose one composer. The other is hidden.',
-  'composer.skin': 'Skin composer',
-  'composer.native': 'Native composer',
   'mode.prompt': 'Which display mode would you like to use on the front and search pages?',
   'mode.minimal': 'Minimal',
   'mode.minimalplus': 'Minimal+',
@@ -241,15 +222,21 @@ const THEME = Object.freeze({
   id: THEME_ID,
   colorScheme: 'dark',
   tokens: Object.freeze({
-    '--dsw-font-family': 'Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif',
     // 0.2.3-alpha appearance picker: keep the selected option on the charcoal
     // palette instead of falling back to the host's built-in values.
     '--dsw-alias-appearance-selected-border': '#f1f1f1',
     '--dsw-alias-appearance-selected-fill': '#4f535b',
     '--dsw-alias-bg-base': '#34353b',
+    '--dsw-alias-bg-document-preview': '#34353b',
+    '--dsw-alias-bg-document-selection': 'rgba(141,141,141,0.38)',
     '--dsw-alias-bg-layer-1': '#3a3d44',
     '--dsw-alias-bg-layer-2': '#40454b',
     '--dsw-alias-bg-layer-3': '#4f535b',
+    '--dsw-alias-bg-mask-1': 'rgba(0,0,0,0.5)',
+    '--dsw-alias-bg-mask-2': 'rgba(0,0,0,0.2)',
+    '--dsw-alias-bg-mask-3': 'rgba(0,0,0,0.48)',
+    '--dsw-alias-bg-mask-drop': 'rgba(52,53,59,0.72)',
+    '--dsw-alias-bg-mask-photo': 'rgba(0,0,0,0.88)',
     '--dsw-alias-bg-module-platform': '#4f535b',
     '--dsw-alias-bg-multi-select': '#40454b',
     '--dsw-alias-bg-overlay': '#4f535b',
@@ -262,6 +249,7 @@ const THEME = Object.freeze({
     '--dsw-alias-border-l2': 'rgba(141,141,141,0.34)',
     '--dsw-alias-border-l3': '#8d8d8d',
     '--dsw-alias-border-l4': '#aeaeae',
+    '--dsw-alias-border-selected': '#f1f1f1',
     '--dsw-alias-border-inverted': 'rgba(0,0,0,0)',
     '--dsw-alias-border-inverted2': 'rgba(0,0,0,0)',
     '--dsw-alias-brand-primary': '#f1f1f1',
@@ -286,6 +274,21 @@ const THEME = Object.freeze({
     '--dsw-alias-button-tool-bar-fill-invisible': 'rgba(31,31,31,0.36)',
     '--dsw-alias-button-tool-bar-fill': 'rgba(84,85,87,0.5)',
     '--dsw-alias-button-tool-bar-hover': 'rgba(84,85,87,0.6)',
+    '--dsw-alias-card-fill': '#3a3d44',
+    '--dsw-alias-card-fill-hover': '#43464e',
+    '--dsw-alias-card-tile-fill': 'rgba(255,255,255,0.05)',
+    '--dsw-alias-hovercard-bg': '#40454b',
+    '--dsw-alias-hovercard-label-primary': '#f1f1f1',
+    '--dsw-alias-hovercard-label-secondary': '#b8b8b8',
+    '--dsw-alias-hovercard-label-tertiary': '#9a9a9a',
+    // 0.3 illustration/empty-state surfaces: keep the neutral charcoal stage;
+    // semantic state, diff and chart colours keep their host values.
+    '--dsw-alias-illustration-background': '#40454b',
+    '--dsw-alias-illustration-backing': '#4f535b',
+    '--dsw-alias-illustration-detail': '#8d8d8d',
+    '--dsw-alias-illustration-inset': '#4f535b',
+    '--dsw-alias-illustration-shadow': '#4f535b',
+    '--dsw-alias-illustration-surface': '#4f535b',
     '--dsw-alias-interactive-bg-active': 'rgba(255,255,255,0.12)',
     '--dsw-alias-interactive-bg-hover-accent': 'rgba(255,255,255,0.10)',
     '--dsw-alias-interactive-bg-hover-danger': 'rgba(255,51,51,0.10)',
@@ -293,6 +296,8 @@ const THEME = Object.freeze({
     '--dsw-alias-interactive-bg-hover': 'rgba(255,255,255,0.07)',
     '--dsw-alias-label-caption': '#8f8f8f',
     '--dsw-alias-label-dimmed': '#6f6f6f',
+    '--dsw-alias-label-document-preview': '#dddddd',
+    '--dsw-alias-label-on-color': '#f1f1f1',
     '--dsw-alias-label-primary-bluish': '#c8c8c8',
     '--dsw-alias-label-primary-dimmed': '#8a8a8a',
     '--dsw-alias-label-primary-foreground': '#34353b',
@@ -301,6 +306,9 @@ const THEME = Object.freeze({
     '--dsw-alias-label-quaternary': '#8f8f8f',
     '--dsw-alias-label-secondary': '#b8b8b8',
     '--dsw-alias-label-tertiary': '#9a9a9a',
+    '--dsw-alias-link': '#dddddd',
+    '--dsw-alias-menu-group-header-fill': 'rgba(64,69,75,0.96)',
+    '--dsw-alias-menu-icon': '#b8b8b8',
     '--dsw-alias-markdown-citation': '#4f535b',
     '--dsw-alias-markdown-code-block-banner': '#40454b',
     '--dsw-alias-markdown-code-block': '#3a3d44',
@@ -320,6 +328,7 @@ const THEME = Object.freeze({
     '--dsw-alias-state-success-primary': '#3fbf47',
     '--dsw-alias-state-success-secondary': '#00e639',
     '--dsw-alias-state-success-tertiary': 'rgba(0,230,57,0.12)',
+    '--dsw-alias-state-idle-primary': '#777777',
     '--dsw-alias-state-warn-label': '#fb7878',
     '--dsw-alias-state-warn-primary': '#d38f1d',
     '--dsw-alias-state-warn-secondary': '#db6c24',
@@ -328,8 +337,28 @@ const THEME = Object.freeze({
     // above; both names must resolve to the same skin colour.
     '--dsw-alias-state-warning-primary': '#d38f1d',
     '--dsw-alias-toast-bg': '#4f535b',
+    '--dsw-alias-toast-action': '#dddddd',
+    '--dsw-alias-toast-label': '#f1f1f1',
     '--dsw-alias-tooltip-bg': '#ffffe1',
+    '--dsw-alias-tooltip-key-bg': 'rgba(31,31,31,0.12)',
+    '--dsw-alias-tooltip-label': '#1f1f1f',
+    '--dsw-alias-trajectory-accent': '#8d8d8d',
+    '--dsw-alias-turn-trigger-bg': 'rgba(255,255,255,0.07)',
+    '--dsw-alias-turn-trigger-bg-hover': 'rgba(255,255,255,0.12)',
     '--dsw-tooltip-ink': '#1f1f1f',
+    '--dsw-menu-surface-fill': 'rgba(79,83,91,0.96)',
+    '--dsw-alias-settings-card-fill': '#40454b',
+    '--dsw-alias-settings-card-stroke': '#8d8d8d',
+    '--dsw-specific-file-upload-track': 'rgba(0,0,0,0.25)',
+    '--dsw-specific-guide-hero': '#40454b',
+    '--dsw-specific-sidebar-right-flash': '#f1f1f1',
+    // macOS vibrancy sidebar (0.3.0): keep the charcoal fill and drop the
+    // host's blue/purple wash so the sidebar reads as the same ExHentai panel.
+    '--dsw-specific-sidebar-tint': 'color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)',
+    '--dsw-specific-sidebar-wash-top': 'rgba(0,0,0,0)',
+    '--dsw-specific-sidebar-wash-top-clear': 'rgba(0,0,0,0)',
+    '--dsw-specific-sidebar-wash-bottom': 'rgba(0,0,0,0)',
+    '--dsw-specific-sidebar-wash-bottom-clear': 'rgba(0,0,0,0)',
     '--dsw-specific-bubble-highlight': '#5a5e66',
     '--dsw-specific-bubble': '#4f535b',
     '--dsw-specific-input-major': '#34353b',
@@ -428,10 +457,10 @@ function readCats() {
   return Array.isArray(value) && value.length > 0 ? value.map(String) : CATEGORIES.map((item) => item.id);
 }
 function writeCats(ids) { writeJson(CATS_KEY, ids); }
-// The native left sidebar is shown by default, matching DSH: the gallery
-// chrome still paints on top of it, and Front Page / Settings hide it through
-// the `data-dsh-exhentai-view` CSS rule. Users who prefer the Front Page table
-// can switch it off in Settings; the stored key keeps their choice.
+// The native left sidebar is shown by default, matching DSH, on the session
+// surface. Front Page and Settings keep the full-width gallery by hiding the
+// sidebar column through `data-dsh-exhentai-view`. An explicit stored "off"
+// preference is honoured on every surface.
 function readNativeSidebar() { return readFlag(SIDEBAR_KEY, true); }
 function writeNativeSidebar(enabled) { writeFlag(SIDEBAR_KEY, enabled); }
 // The right sidebar (工作区文件 / 新建终端 panes) is shown by default, matching DSH.
@@ -445,38 +474,52 @@ function markRightSidebarFlag() {
   if (!document.body) return;
   document.body.setAttribute('data-dsh-exhentai-right-sidebar', readNativeRightSidebar() ? 'on' : 'off');
 }
-function readComposerMode() {
-  try {
-    const value = window.localStorage.getItem(COMPOSER_KEY);
-    return COMPOSER_MODES.includes(value) ? value : 'skin';
-  } catch {
-    return 'skin';
-  }
-}
-function writeComposerMode(mode) {
-  if (!COMPOSER_MODES.includes(mode)) return;
-  try { window.localStorage.setItem(COMPOSER_KEY, mode); } catch {}
-}
-function markChromeFlags(sidebarOn, composerMode) {
+function markChromeFlags(sidebarOn) {
   if (!document.body) return;
   document.body.setAttribute('data-dsh-exhentai-sidebar', sidebarOn ? 'on' : 'off');
-  document.body.setAttribute('data-dsh-exhentai-composer', COMPOSER_MODES.includes(composerMode) ? composerMode : 'skin');
   markRightSidebarFlag();
 }
 
 // DSH >= 0.2.3 exposes host pages (Plugins, Workspaces, Automation tasks, …)
 // that replace the conversation surface instead of mounting it. The skin's
-// session-only chrome (composer dock, status footer) must not paint over those
-// pages, so flag the state whenever no conversation surface is mounted while
-// the overlay itself is in session view. Debounced by the caller: switching
-// Sessions briefly unmounts the content, and a flash of hidden chrome would be
-// worse than one stale frame.
+// session-only chrome (status footer) must not paint over those pages, so flag
+// the state whenever no conversation surface is mounted while the overlay
+// itself is in session view.
 const NATIVE_PAGE_ATTR = 'data-dsh-exhentai-native-page';
+const HOST_PANEL_ATTR = 'data-dsh-exhentai-panel';
 // True while the host shows a global central panel (Plugins, Workspaces,
 // Automation tasks, …) instead of the Conversation. Driven only by
 // `ctx.layout.panelInfo`: hosts without that observable keep their previous
 // chrome behaviour, so no older version can lose its composer to a DOM guess.
 let hostPanelActive = false;
+let hostPanelId = null;
+let hostPanelKnown = false;
+const hostPanelListeners = new Set();
+function hostPanelSnapshot() {
+  return { active: hostPanelActive, id: hostPanelId };
+}
+function subscribeHostPanel(listener) {
+  hostPanelListeners.add(listener);
+  try { listener(hostPanelSnapshot()); } catch {}
+  return () => { hostPanelListeners.delete(listener); };
+}
+function setHostPanelId(nextId) {
+  const id = nextId === undefined || nextId === null || nextId === '' ? null : String(nextId);
+  if (hostPanelKnown && id === hostPanelId) return;
+  hostPanelKnown = true;
+  hostPanelId = id;
+  hostPanelActive = id !== null;
+  if (document.body) {
+    const skinActive = document.body.getAttribute('data-dsh-exhentai-active') === 'true';
+    if (skinActive && id !== null) document.body.setAttribute(HOST_PANEL_ATTR, id);
+    else document.body.removeAttribute(HOST_PANEL_ATTR);
+  }
+  syncNativePageFlag();
+  const snapshot = hostPanelSnapshot();
+  for (const listener of [...hostPanelListeners]) {
+    try { listener(snapshot); } catch {}
+  }
+}
 function syncNativePageFlag() {
   if (!document.body) return;
   const hostPage = document.body.getAttribute('data-dsh-exhentai-view') === 'session' && hostPanelActive;
@@ -487,13 +530,79 @@ function syncNativePageFlag() {
 // The layout service is optional: older hosts may not provide it. `reflect.get`
 // reads without declaring a hard Cordis injection, so the skin still loads on
 // those hosts and simply leaves the chrome as it was.
+function readLayoutService(ctx) {
+  try {
+    const reflected = ctx && ctx.reflect && typeof ctx.reflect.get === 'function' ? ctx.reflect.get('layout') : null;
+    if (reflected) return reflected;
+  } catch {}
+  try {
+    if (ctx && ctx.layout) return ctx.layout;
+    if (ctx && typeof ctx.get === 'function') {
+      const got = ctx.get('layout');
+      if (got) return got;
+    }
+  } catch {}
+  return null;
+}
 function readLayoutPanelInfo(ctx) {
   try {
-    const layout = ctx && ctx.reflect && typeof ctx.reflect.get === 'function' ? ctx.reflect.get('layout') : null;
+    const layout = readLayoutService(ctx);
     return layout && layout.panelInfo ? layout.panelInfo : null;
   } catch {
     return null;
   }
+}
+// Evidence that the Host has finished loading its durable settings. 0.3.x
+// exposes the theme through `configForms`; 0.1.x/0.2.x expose the shared
+// settings mirror through `settingsScope`. Returns null when this host offers
+// neither observable, in which case a late Host theme adoption cannot be told
+// apart from an external switch and the skin never retries.
+function readHostSettingsState(ctx) {
+  try {
+    const forms = (ctx && typeof ctx.get === 'function' ? ctx.get('configForms') : null) || (ctx && ctx.configForms);
+    if (forms && typeof forms.get === 'function') {
+      const form = forms.get('ui-theme');
+      if (form && typeof form.getSnapshot === 'function') {
+        const snap = form.getSnapshot();
+        const status = snap && snap.status;
+        const value = snap && snap.value;
+        const preference = value && typeof value === 'object' && typeof value.preference === 'string'
+          ? value.preference
+          : undefined;
+        return {
+          kind: 'form',
+          status,
+          ready: status === 'ready' || status === 'unavailable',
+          preference,
+          snapshot: snap,
+          revision: snap && snap.revision !== undefined ? snap.revision : undefined
+        };
+      }
+    }
+  } catch {}
+  try {
+    const scope = (ctx && typeof ctx.get === 'function' ? ctx.get('settingsScope') : null) || (ctx && ctx.settingsScope);
+    if (scope && typeof scope.describe === 'function') {
+      const face = scope.describe();
+      const snap = face && typeof face.getSnapshot === 'function' ? face.getSnapshot() : null;
+      const status = snap && snap.status;
+      const namespaces = snap && snap.view && Array.isArray(snap.view.namespaces) ? snap.view.namespaces : [];
+      const ns = namespaces.find((item) => item && item.ns === 'ui-theme');
+      const value = ns && ns.value;
+      const preference = value && typeof value === 'object' && typeof value.preference === 'string'
+        ? value.preference
+        : undefined;
+      return {
+        kind: 'scope',
+        status,
+        ready: status === 'ready' || status === 'unavailable',
+        preference,
+        snapshot: snap,
+        revision: undefined
+      };
+    }
+  } catch {}
+  return null;
 }
 
 function h(type, props) {
@@ -825,20 +934,6 @@ function clickClass(substr) {
   node.click();
   return true;
 }
-function findComposer() {
-  return nativeNodes('textarea').sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]
-    || nativeNodes('[contenteditable="true"]')[0]
-    || null;
-}
-function findSendButton() {
-  const named = nativeNodes('button').find((node) => {
-    const label = `${node.getAttribute('aria-label') || ''} ${node.textContent || ''}`.toLowerCase();
-    return label.includes('send') || label.includes('发送');
-  });
-  if (named) return named;
-  const primaries = nativeNodes('[class$="_primary"]');
-  return primaries[primaries.length - 1] || null;
-}
 function readDomSessions() {
   const rows = nativeNodes('[class*="_sessionRow"]');
   return rows.map((row, index) => {
@@ -903,7 +998,7 @@ function retainedSessionId(snap) {
 }
 function normalizeSession(item, index) {
   if (!item) return null;
-  if (typeof item === 'string') return { id: item, title: item, posted: null, selected: false, tags: [], workspace: '', model: '' };
+  if (typeof item === 'string') return { id: item, title: item, posted: null, selected: false, tags: [], workspace: '', workspaceId: '', model: '' };
   const id = item.id || item.sessionId || item.key || `anon:${index}`;
   return {
     id: String(id),
@@ -914,6 +1009,7 @@ function normalizeSession(item, index) {
     cwd: item.cwd || item.path || '',
     model: readSessionModel(item),
     workspace: item.workspace || item.workspaceName || '',
+    workspaceId: item.workspaceId || item.workspace_id || '',
     tags: nativeTagValues(item),
     projectionValues: item.projectionValues || null,
     pages: item.messageCount || item.pages || null,
@@ -926,11 +1022,18 @@ function decorateSessions(rows, workspaceSnap) {
   const items = workspaceSnap && Array.isArray(workspaceSnap.items) ? workspaceSnap.items : [];
   const archived = new Set((workspaceSnap && workspaceSnap.archivedSessionIds) || []);
   return list.filter((session) => !archived.has(session.id)).map((session) => {
-    if (session.workspace) return session;
     const ws = items.find((item) => Array.isArray(item.sessionIds) && item.sessionIds.map(String).includes(String(session.id)));
-    const workspace = (ws && ws.title) || pathBasename(session.cwd);
-    return workspace ? Object.assign({}, session, { workspace }) : session;
+    const itemId = ws && (ws.workspaceId || ws.id);
+    const workspace = session.workspace || (ws && (ws.title || pathBasename(ws.path))) || pathBasename(session.cwd);
+    const workspaceId = session.workspaceId || (itemId === undefined || itemId === null ? '' : String(itemId));
+    if ((workspace || '') === (session.workspace || '') && (workspaceId || '') === (session.workspaceId || '')) return session;
+    return Object.assign({}, session, { workspace: workspace || '', workspaceId: workspaceId || '' });
   });
+}
+function sessionWorkspaceKey(session) {
+  if (!session) return '';
+  if (session.workspaceId) return String(session.workspaceId);
+  return session.workspace ? `name:${session.workspace}` : '';
 }
 function pickSessions(snap) {
   if (!snap) return [];
@@ -969,31 +1072,6 @@ function currentIdFrom(snap, sessions) {
 }
 
 function createNativeBridge(ctx) {
-  let fileReferencesApi = null;
-  let sessionReferencesApi = null;
-  let commandsApi = null;
-  let skillsApi = null;
-  try {
-    if (typeof ctx.inject === 'function') {
-      ctx.inject(['remote.fileReferences'], (child) => {
-        try { fileReferencesApi = child['remote.fileReferences'] || null; } catch { fileReferencesApi = null; }
-      });
-      ctx.inject(['remote.sessionReferenceResolver'], (child) => {
-        try { sessionReferencesApi = child['remote.sessionReferenceResolver'] || null; } catch { sessionReferencesApi = null; }
-      });
-      ctx.inject(['remote.commands'], (child) => {
-        try { commandsApi = child['remote.commands'] || null; } catch { commandsApi = null; }
-      });
-      ctx.inject(['remote.skills'], (child) => {
-        try { skillsApi = child['remote.skills'] || null; } catch { skillsApi = null; }
-      });
-    }
-  } catch {
-    fileReferencesApi = null;
-    sessionReferencesApi = null;
-    commandsApi = null;
-    skillsApi = null;
-  }
   const serviceOf = (name, fallback) => {
     try {
       if (typeof ctx.get === 'function') {
@@ -1007,7 +1085,6 @@ function createNativeBridge(ctx) {
     return ctx[name] || null;
   };
   const sessionsOf = () => serviceOf('sessions', () => ctx.sessions);
-  const conversationOf = () => serviceOf('conversation', () => ctx.conversation);
   const clickMenuOption = (names) => {
     const lowered = names.map((name) => String(name || '').toLowerCase());
     const nodes = nativeNodes('[role="menuitem"], [role="option"], [role="radio"], button, [role="button"]');
@@ -1045,6 +1122,7 @@ function createNativeBridge(ctx) {
   // handler: the previous attempt threw "Invalid hook call" and silently fell
   // through to a title-text DOM match that misses collapsed workspaces.
   const sessionIdOf = (session) => {
+    if (typeof session === 'string') return session;
     const raw = session && (session.id || session.sessionId || session.key);
     return raw === undefined || raw === null ? '' : String(raw);
   };
@@ -1085,14 +1163,14 @@ function createNativeBridge(ctx) {
   const selectSession = (session) => {
     const id = sessionIdOf(session);
     if (!id) return false;
-    // 0.2.x native navigation entry point.
-    try {
-      const workspaceNav = serviceOf('uiWorkspace', () => ctx.uiWorkspace);
-      if (workspaceNav && typeof workspaceNav.openSession === 'function') {
-        workspaceNav.openSession(id);
-        return true;
-      }
-    } catch {}
+    // 0.2.x/0.3.x native navigation entry point (the one the native sidebar
+    // calls): it retains the main view, records selection and reveals the
+    // Conversation, clearing any host main panel.
+    const workspaceNav = serviceOf('uiWorkspace', () => ctx.uiWorkspace);
+    if (workspaceNav && typeof workspaceNav.openSession === 'function') {
+      workspaceNav.openSession(id);
+      return true;
+    }
     // Older/alternate hosts (and the static demo) expose selection on the
     // client `sessions` service.
     try {
@@ -1121,6 +1199,15 @@ function createNativeBridge(ctx) {
     });
   };
   const startSession = () => {
+    try {
+      const workspaceNav = serviceOf('uiWorkspace', () => ctx.uiWorkspace);
+      if (workspaceNav && typeof workspaceNav.startSession === 'function') {
+        workspaceNav.startSession();
+        return true;
+      }
+    } catch (error) {
+      throw error;
+    }
     if (clickClass('_newSession')) return true;
     const workspaceNew = nativeNodes('button, [role="button"]').find((node) =>
       nodeName(node).startsWith('new session in')
@@ -1217,131 +1304,6 @@ function createNativeBridge(ctx) {
     } catch {}
     return readDomSessions();
   };
-  const openWorkspace = () => clickNamed(['workspace', 'workspaces', 'add workspace', '工作区', 'files', '文件'], { exact: true })
-    || clickNamed(['workspace', 'workspaces', '工作区']);
-  const openSearch = () => clickNamed(['search sessions', 'search sessions...'], { exact: true })
-    || clickNamed(['search sessions']);
-  const openCommands = () => clickNamed(['commands', 'command', '命令'], { exact: true });
-  // The guide entries (工作区文件 / 新建终端) live in the right sidebar, which the
-  // skin hides by default, so a composer chip opens the sidebar first and then
-  // clicks the entry the host rendered. The entry exposes no aria-label of its
-  // own (its accessible name is "title + description"), so it is matched on its
-  // data hook instead of through clickNamed.
-  const rightPaneEntry = (kind) => document.querySelector(`[data-sidebar-right-guide-entry="${kind}"]`);
-  const rightSidebarOpener = () => Array.prototype.slice
-    .call(document.querySelectorAll('button, [role="button"]'))
-    .find((node) => /打开右侧边栏|open right sidebar/i.test(node.getAttribute('aria-label') || ''));
-  const openRightPane = (kind) => {
-    if (!kind) return false;
-    const clickEntry = () => {
-      const entry = rightPaneEntry(kind);
-      if (!entry) return false;
-      // The hook sits on each entry's outermost node: a <button> for the files
-      // entry, but a wrapper <div> for the terminal one, whose handler lives on
-      // an inner button (a click does not bubble downwards).
-      const target = entry.matches('button, a, [role="button"]')
-        ? entry
-        : entry.querySelector('button, a, [role="button"]');
-      if (!target) return false;
-      target.click();
-      return true;
-    };
-    if (clickEntry()) return true;
-    const opener = rightSidebarOpener();
-    if (opener) opener.click();
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      tries += 1;
-      if (clickEntry() || tries > 30) {
-        window.clearInterval(timer);
-        return;
-      }
-      // A sidebar reopened with other tabs active shows no guide, so fall back
-      // to the strip's new-tab button, which lands on the guide.
-      if (tries === 12) {
-        const addTab = document.querySelector('[data-dockkit-add-tab]');
-        if (addTab) addTab.click();
-      }
-    }, 60);
-    return Boolean(opener);
-  };
-  // Whether this host ships the right sidebar at all. Versions before the
-  // sidebar landed (and hosts that never declare the slot) leave no panel
-  // element, no guide entry, and no opener, so the composer chips would render
-  // as buttons that do nothing. The panel element stays mounted even while the
-  // sidebar is closed, so its presence is the reliable signal.
-  const hostHasRightPane = () => Boolean(
-    document.querySelector('[data-sidebar-right-panel]')
-    || document.querySelector('[data-sidebar-right-guide-entry]')
-    || rightSidebarOpener()
-  );
-  const sendPlain = (text, sessionId) => {
-    const trimmed = String(text || '');
-    if (!trimmed) return false;
-    try {
-      if (sessionId) {
-        const sessions = sessionsOf();
-        if (sessions && typeof sessions.scope === 'function') {
-          const scoped = sessions.scope(sessionId);
-          if (scoped && scoped.conversation && typeof scoped.conversation.send === 'function') {
-            scoped.conversation.send(trimmed, 'queue');
-            return true;
-          }
-        }
-      }
-    } catch {}
-    const composer = findComposer();
-    if (composer) {
-      if (composer.getAttribute('contenteditable') === 'true') {
-        composer.focus();
-        composer.textContent = trimmed;
-        composer.dispatchEvent(new InputEvent('input', { bubbles: true, data: trimmed }));
-      } else {
-        composer.focus();
-        setNativeValue(composer, trimmed);
-      }
-    }
-    const send = findSendButton();
-    if (send && !send.disabled) { send.click(); return true; }
-    if (composer) {
-      composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      return true;
-    }
-    return false;
-  };
-  const attachFiles = (fileList, sessionId) => {
-    const files = Array.prototype.slice.call(fileList || []);
-    if (!files.length) return false;
-    const nativeResult = attachDrafts(files, sessionId);
-    if (nativeResult === true) return true;
-    // The draft API exists but rejected the files (locked admission, unsupported
-    // type, no retained session): do not double-add them through the DOM paths.
-    if (nativeResult === false) return false;
-    try {
-      const transfer = new DataTransfer();
-      for (const file of files) transfer.items.add(file);
-      const event = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer });
-      document.dispatchEvent(event);
-      if (event.defaultPrevented) return true;
-    } catch {}
-    const input = nativeNodes('input[type="file"]')[0];
-    if (input) {
-      try {
-        const transfer = new DataTransfer();
-        for (const file of files) transfer.items.add(file);
-        input.files = transfer.files;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-      } catch {}
-    }
-    return clickNamed(['attach', 'attachment', 'upload', '附件', '上传']);
-  };
-  const listDraftFiles = (sessionId) => {
-    if (!sessionId) return [];
-    return resolveDraftItems(sessionId).map((item) => item.name);
-  };
-  const openModelPicker = () => clickNamed(['select model', 'model', 'models', '模型'], { exact: true })
-    || clickNamed(['model', 'models', '模型']);
   const sessionFace = (sessionId) => {
     try {
       const sessions = sessionsOf();
@@ -1351,241 +1313,6 @@ function createNativeBridge(ctx) {
       }
     } catch {}
     return null;
-  };
-  const sessionScopeOf = (sessionId) => {
-    try {
-      const sessions = sessionsOf();
-      if (sessions && typeof sessions.scope === 'function') return sessions.scope(sessionId);
-    } catch {}
-    return null;
-  };
-  const sessionInputOf = (sessionId) => {
-    try {
-      const conversation = conversationOf();
-      const sessions = sessionsOf();
-      const binding = sessions && typeof sessions.binding === 'function' ? sessions.binding(sessionId) : null;
-      const actx = binding && binding.ctx;
-      if (conversation && conversation.input && actx && typeof conversation.input.for === 'function') {
-        return conversation.input.for(actx);
-      }
-    } catch {}
-    return null;
-  };
-  const currentDraftSessionId = (sessionId) => {
-    if (sessionId) return String(sessionId);
-    try {
-      const sessions = sessionsOf();
-      const snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
-        ? sessions.list.getSnapshot()
-        : (sessions && typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null);
-      const current = currentIdFrom(snap, []);
-      return current === undefined || current === null ? '' : String(current);
-    } catch {
-      return '';
-    }
-  };
-  // DSH 0.1.x+ exposes draft attachments on the conversation service plus the
-  // per-session composer shell: createDrafts(...) -> shell.addAttachments(ids),
-  // resolveDraftAttachments(ids) for previews, releaseDraftAttachment(s) on
-  // failure/removal. These are the only draft-attachment names on the 0.1.x and
-  // 0.2.x line; the old image-only draft API calls never existed and have been
-  // removed.
-  const draftShellOf = (sessionId) => {
-    try {
-      const conversation = conversationOf();
-      if (!conversation || !sessionId) return null;
-      if (conversation.input && typeof conversation.input.shell === 'function') {
-        const shell = conversation.input.shell(sessionId);
-        if (shell) return shell;
-      }
-      return sessionInputOf(sessionId);
-    } catch {
-      return null;
-    }
-  };
-  const draftAttachmentName = (item) => {
-    const file = item && item.file;
-    if (file && file.name) return String(file.name);
-    if (item && item.name) return String(item.name);
-    return 'Attachment';
-  };
-  const resolveDraftItems = (sessionId) => {
-    try {
-      const conversation = conversationOf();
-      const shell = draftShellOf(sessionId);
-      const state = shell && shell.state && typeof shell.state.getSnapshot === 'function' ? shell.state.getSnapshot() : null;
-      const ids = state && Array.isArray(state.attachmentIds) ? state.attachmentIds.map(String) : [];
-      if (!conversation || !ids.length) return [];
-      if (typeof conversation.resolveDraftAttachments === 'function') {
-        return conversation.resolveDraftAttachments(ids).map((item) => ({
-          id: String((item && item.id) || ''),
-          name: draftAttachmentName(item),
-          previewUrl: item && typeof item.previewUrl === 'string' && item.previewUrl ? item.previewUrl : null,
-          kind: (item && item.kind) || (item && item.previewUrl ? 'image' : 'file')
-        })).filter((item) => item.id !== '');
-      }
-      // Ids without a resolver still beat a raw uuid in the UI.
-      return ids.map((id) => ({ id, name: 'Attachment', previewUrl: null, kind: 'file' }));
-    } catch {
-      return [];
-    }
-  };
-  const attachDrafts = (files, sessionId) => {
-    try {
-      const conversation = conversationOf();
-      if (!conversation || typeof conversation.createDrafts !== 'function') return null;
-      const targetSession = currentDraftSessionId(sessionId);
-      if (!targetSession) return null;
-      const shell = draftShellOf(targetSession);
-      if (!shell || typeof shell.addAttachments !== 'function') return null;
-      const session = sessionFace(targetSession);
-      const snapshot = session && typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
-      // 0.2.3 added the third argument (upload images now vs. send bytes with
-      // the prompt); 0.1.x/0.2.2 ignore it.
-      const ordinary = !snapshot || snapshot.subagent === null || snapshot.subagent === undefined;
-      const drafts = conversation.createDrafts(targetSession, files, ordinary);
-      if (!Array.isArray(drafts) || drafts.length === 0) return false;
-      const ids = drafts.map((draft) => (draft && draft.id ? String(draft.id) : '')).filter(Boolean);
-      if (ids.length !== drafts.length || !shell.addAttachments(ids)) {
-        if (typeof conversation.releaseDraftAttachments === 'function') conversation.releaseDraftAttachments(drafts);
-        return false;
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const queueMessageText = (message) => {
-    try {
-      const content = message && Array.isArray(message.content) ? message.content : [];
-      return content.map((part) => (part && part.type === 'text' ? String(part.text || '') : '')).join(' ').trim();
-    } catch {
-      return '';
-    }
-  };
-  const readQueue = (sessionId) => {
-    try {
-      const input = sessionInputOf(sessionId);
-      const state = input && input.state && typeof input.state.getSnapshot === 'function' ? input.state.getSnapshot() : null;
-      const rows = state && Array.isArray(state.queue) ? state.queue : [];
-      return rows.map((message) => ({ id: String(message.id || ''), text: queueMessageText(message) }))
-        .filter((row) => row.id !== '');
-    } catch {
-      return [];
-    }
-  };
-  const subscribeQueue = (sessionId, listener) => {
-    try {
-      const input = sessionInputOf(sessionId);
-      if (input && input.state && typeof input.state.subscribe === 'function') {
-        return input.state.subscribe(() => { try { listener(); } catch {} });
-      }
-    } catch {}
-    return null;
-  };
-  const updateQueue = async (sessionId, itemId, action) => {
-    try {
-      const scoped = sessionScopeOf(sessionId);
-      if (!scoped || !scoped.conversation || typeof scoped.conversation.updateQueue !== 'function') return false;
-      await scoped.conversation.updateQueue(itemId, action);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const findStopControl = () => Array.prototype.slice.call(document.querySelectorAll('button, [role="button"]'))
-    .find((node) => !node.closest('.dsh-ex-chrome') && /^(stop generating|stop|停止生成)$/i.test(`${nodeName(node)} ${nodeText(node)}`.trim()));
-  const isRunning = (sessionId) => {
-    try {
-      const session = sessionFace(sessionId);
-      const snapshot = session && typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
-      if (snapshot && typeof snapshot.running === 'boolean') return snapshot.running;
-    } catch {}
-    return Boolean(findStopControl());
-  };
-  const stopGeneration = async (sessionId) => {
-    try {
-      const scoped = sessionScopeOf(sessionId);
-      if (scoped && scoped.conversation && typeof scoped.conversation.cancel === 'function') {
-        await scoped.conversation.cancel();
-        return true;
-      }
-    } catch {}
-    const stop = findStopControl();
-    if (stop) { stop.click(); return true; }
-    return false;
-  };
-  const readDraftImages = (sessionId) => {
-    if (!sessionId) return [];
-    return resolveDraftItems(sessionId);
-  };
-  const removeDraftImage = (sessionId, id) => {
-    try {
-      if (!sessionId || !id) return false;
-      const shell = draftShellOf(sessionId);
-      if (!shell || typeof shell.removeAttachment !== 'function') return false;
-      const removed = shell.removeAttachment(id);
-      const conversation = conversationOf();
-      if (removed && conversation && typeof conversation.releaseDraftAttachment === 'function') {
-        conversation.releaseDraftAttachment(id);
-      }
-      return Boolean(removed);
-    } catch {
-      return false;
-    }
-  };
-  const listReferences = async (sessionId, query) => {
-    const files = [];
-    const sessions = [];
-    try {
-      if (fileReferencesApi && typeof fileReferencesApi.list === 'function') {
-        const result = await fileReferencesApi.list(sessionId, String(query || ''));
-        if (result && result.ok === true && Array.isArray(result.value)) files.push(...result.value);
-      }
-    } catch {}
-    try {
-      if (sessionReferencesApi && typeof sessionReferencesApi.candidates === 'function') {
-        const result = await sessionReferencesApi.candidates(sessionId, String(query || ''));
-        if (result && result.ok === true && Array.isArray(result.value)) sessions.push(...result.value);
-      }
-    } catch {}
-    return { files, sessions };
-  };
-  const listCommands = async (sessionId) => {
-    try {
-      if (!commandsApi || typeof commandsApi.list !== 'function') return null;
-      const result = await commandsApi.list(sessionId);
-      if (!result || result.ok !== true || !Array.isArray(result.value)) return null;
-      return result.value;
-    } catch {
-      return null;
-    }
-  };
-  const listSkills = async (sessionId) => {
-    try {
-      if (!skillsApi || typeof skillsApi.list !== 'function') return null;
-      const result = await skillsApi.list({ sessionId });
-      if (result && result.ok === true) {
-        if (Array.isArray(result.value)) return result.value;
-        if (result.value && Array.isArray(result.value.skills)) return result.value.skills;
-      }
-      if (Array.isArray(result)) return result;
-      return null;
-    } catch {
-      return null;
-    }
-  };
-  const listHostUtilities = () => {
-    try {
-      return Array.prototype.slice.call(document.querySelectorAll('[class*="_headerUtilities"] button, [data-conversation-header-utilities] button, [class*="_headerCorner"] button'))
-        .filter((node) => !node.closest('.dsh-ex-chrome'))
-        .map((node) => ({ label: nodeName(node) || nodeText(node) || node.getAttribute('title') || 'Host action', node }))
-        .filter((item) => item.label && !/right sidebar/i.test(item.label))
-        .filter((item, index, all) => all.findIndex((other) => other.label === item.label) === index)
-        .map((item) => ({ label: item.label, click: () => item.node.click() }));
-    } catch {
-      return [];
-    }
   };
   const readProjection = (sessionId, key) => {
     try {
@@ -1621,26 +1348,47 @@ function createNativeBridge(ctx) {
     return false;
   };
   const forkSession = async (sessionId) => {
+    const workspaceNav = serviceOf('uiWorkspace', () => ctx.uiWorkspace);
+    if (workspaceNav && typeof workspaceNav.forkSession === 'function') {
+      const childId = await workspaceNav.forkSession(sessionId);
+      if (childId === undefined || childId === null || childId === '') {
+        throw new Error('The host did not return the forked session.');
+      }
+      if (typeof workspaceNav.openSession === 'function') workspaceNav.openSession(childId);
+      else throw new Error(`The fork ${String(childId)} was created but could not be opened.`);
+      return String(childId);
+    }
     const sessions = sessionsOf();
     if (sessions && typeof sessions.fork === 'function') {
       const childId = await sessions.fork({ sessionId, increaseTitle: true });
-      if (childId && typeof sessions.open === 'function') sessions.open(childId);
-      return childId;
+      if (childId === undefined || childId === null || childId === '') {
+        throw new Error('The host did not return the forked session.');
+      }
+      if (typeof sessions.open === 'function') sessions.open(childId);
+      else if (typeof sessions.select === 'function') sessions.select(childId);
+      return String(childId);
     }
-    clickNamed(['fork session', 'fork', '分叉', '复制会话']);
-    return null;
+    if (clickNamed(['fork session', 'fork', '分叉', '复制会话'])) return null;
+    throw new Error('Fork is unavailable on this host.');
   };
   const archiveSession = async (sessionId) => {
+    const workspaceNav = serviceOf('uiWorkspace', () => ctx.uiWorkspace);
+    if (workspaceNav && typeof workspaceNav.archiveSession === 'function') {
+      await workspaceNav.archiveSession(sessionId);
+      return true;
+    }
     if (ctx.workspaces && typeof ctx.workspaces.archiveSession === 'function') {
       await ctx.workspaces.archiveSession(sessionId);
       return true;
     }
-    return clickNamed(['archive session', 'archive', '归档']);
+    if (clickNamed(['archive session', 'archive', '归档'])) return true;
+    throw new Error('Archive is unavailable on this host.');
   };
   const listWorkspaces = () => {
     try {
-      if (ctx.workspaces && ctx.workspaces.list && typeof ctx.workspaces.list.getSnapshot === 'function') {
-        return ctx.workspaces.list.getSnapshot();
+      const workspaces = serviceOf('workspaces', () => ctx.workspaces);
+      if (workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function') {
+        return workspaces.list.getSnapshot();
       }
     } catch {}
     return { items: [], archivedSessionIds: [] };
@@ -1747,26 +1495,6 @@ function createNativeBridge(ctx) {
     }
     return false;
   };
-  const sendPrompt = (text, sessionId) => {
-    const trimmed = String(text || '').trim();
-    if (!trimmed) return false;
-    if (/^\/[A-Za-z][\w-]*/.test(trimmed)) return runCommand(sessionId, trimmed);
-    return sendPlain(trimmed, sessionId);
-  };
-  const runCommand = (sessionId, line) => {
-    const trimmed = String(line || '').trim();
-    if (!trimmed) return false;
-    try {
-      const session = sessionFace(sessionId);
-      if (session && typeof session.command === 'function') {
-        Promise.resolve(session.command(trimmed)).catch(() => {});
-        return true;
-      }
-    } catch {}
-    return sendPlain(trimmed, sessionId);
-  };
-  const openSessionLog = () => clickNamed(['session log'], { exact: true })
-    || clickNamed(['session log', 'export', '导出']);
   const presetButton = () => nativeNodes('button').find((node) => {
     if (node.closest('[role="dialog"], [class*="_settings"], [class*="_drawer"]')) return false;
     const label = `${node.getAttribute('aria-label') || ''} ${node.getAttribute('title') || ''} ${node.textContent || ''}`;
@@ -1856,58 +1584,13 @@ function createNativeBridge(ctx) {
     }, 80);
     return true;
   };
-  // The plugin-manager Remote namespace is a Cordis service named
-  // `remote.pluginManager`. Declaring it through ctx.inject keeps it optional:
-  // hosts without the namespace never run the callback, and the skin loads
-  // unchanged, while newer hosts let the composer offer @ plugin references.
-  let pluginManagerApi = null;
-  try {
-    if (typeof ctx.inject === 'function') {
-      ctx.inject(['remote.pluginManager'], (child) => {
-        try { pluginManagerApi = child['remote.pluginManager'] || null; } catch { pluginManagerApi = null; }
-      });
-    }
-  } catch {
-    pluginManagerApi = null;
-  }
-  // Installed bundles for the composer's @ plugin references. The Host's
-  // plugin manager is a remote face; older hosts without it simply return null
-  // so the skin can keep the native composer as the fallback.
-  const listPlugins = async () => {
-    try {
-      const manager = pluginManagerApi;
-      if (!manager || typeof manager.listBundles !== 'function') return null;
-      const result = await manager.listBundles();
-      if (!result || result.ok !== true || !Array.isArray(result.value)) return null;
-      const valid = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/u;
-      return result.value.filter((bundle) => bundle && bundle.installed === true && valid.test(String(bundle.name || '')));
-    } catch {
-      return null;
-    }
-  };
-  // The native composer owns the microphone slot. After switching composer
-  // modes, click its voice control if this host ships one.
-  const clickVoiceInput = () => {
-    const nodes = nativeNodes('button, [role="button"]').filter((node) => {
-      try { return node.getClientRects().length > 0; } catch { return false; }
-    });
-    const hit = nodes.find((node) => {
-      const label = `${nodeName(node)} ${nodeText(node)}`;
-      return /voice input|voice input setup|语音输入|麦克风|microphone|dictation/i.test(label);
-    });
-    if (!hit) return false;
-    hit.click();
-    return true;
-  };
   return {
-    readConnection, selectSession, startSession, openSettings, closeSettings, openWorkspace,
-    openSearch, openCommands, openRightPane, hostHasRightPane, sendPrompt, attachFiles, openModelPicker, listSessions,
+    readConnection, selectSession, openSession: selectSession, startSession, openSettings, closeSettings,
+    listSessions,
     renameSession, forkSession, archiveSession, listWorkspaces, listModels, selectModel,
-    readPermissions, setPermission, listDraftFiles, runCommand, openSessionLog,
+    readPermissions, setPermission,
     readPreset, listPresets, selectPreset, readSessionStats,
-    listLocales, readLocale, setLocale, openConfigFile, listPlugins, clickVoiceInput,
-    readQueue, subscribeQueue, updateQueue, isRunning, stopGeneration,
-    readDraftImages, removeDraftImage, listReferences, listCommands, listSkills, listHostUtilities
+    listLocales, readLocale, setLocale, openConfigFile
   };
 }
 
@@ -1936,8 +1619,7 @@ function ModeRadios({ name, mode, onChange, t }) {
 function SettingsRow({
   t: tProp, subscribeLocale,
   getEnabled, setEnabled, subscribe, getChips, setChips, subscribeChips,
-  getMode, setMode, subscribeMode, getNativeSidebar, setNativeSidebar, subscribeNativeSidebar,
-  getComposerMode, setComposerMode, subscribeComposerMode
+  getMode, setMode, subscribeMode, getNativeSidebar, setNativeSidebar, subscribeNativeSidebar
 }) {
   const t = typeof tProp === 'function' ? tProp : fallbackT;
   const [enabled, setLocalEnabled] = React.useState(getEnabled());
@@ -1945,13 +1627,11 @@ function SettingsRow({
   const [mode, setLocalMode] = React.useState(getMode());
   const [nativeSidebar, setLocalSidebar] = React.useState(typeof getNativeSidebar === 'function' ? getNativeSidebar() : true);
   const [nativeRightBar, setLocalRightBar] = React.useState(readNativeRightSidebar());
-  const [composerMode, setLocalComposer] = React.useState(typeof getComposerMode === 'function' ? getComposerMode() : 'skin');
   const [, setLocaleRev] = React.useState(0);
   React.useEffect(() => subscribe(setLocalEnabled), [subscribe]);
   React.useEffect(() => subscribeChips(setLocalChips), [subscribeChips]);
   React.useEffect(() => subscribeMode(setLocalMode), [subscribeMode]);
   React.useEffect(() => (typeof subscribeNativeSidebar === 'function' ? subscribeNativeSidebar(setLocalSidebar) : undefined), [subscribeNativeSidebar]);
-  React.useEffect(() => (typeof subscribeComposerMode === 'function' ? subscribeComposerMode(setLocalComposer) : undefined), [subscribeComposerMode]);
   React.useEffect(() => (typeof subscribeLocale === 'function' ? subscribeLocale(setLocaleRev) : undefined), [subscribeLocale]);
 
   const rowStyle = {
@@ -2041,26 +1721,6 @@ function SettingsRow({
         }, t('rightbar.hide'))
       )
     ),
-    h('div', { style: rowStyle },
-      h('div', { style: { minWidth: 0 } },
-        h('div', { style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 } }, t('composer.title')),
-        h('div', { style: copyStyle }, t('composer.desc'))
-      ),
-      h('div', { style: { display: 'flex', gap: '8px', flexShrink: 0 } },
-        h('button', {
-          type: 'button',
-          style: buttonStyle(composerMode === 'skin'),
-          'aria-pressed': composerMode === 'skin',
-          onClick: () => { if (setComposerMode) setComposerMode('skin'); setLocalComposer('skin'); }
-        }, t('composer.skin')),
-        h('button', {
-          type: 'button',
-          style: buttonStyle(composerMode === 'native'),
-          'aria-pressed': composerMode === 'native',
-          onClick: () => { if (setComposerMode) setComposerMode('native'); setLocalComposer('native'); }
-        }, t('composer.native'))
-      )
-    ),
     h('div', { className: 'dsh-ex-optouter', style: { padding: '14px 0' } },
       h('p', { style: { margin: '0 0 8px', color: 'var(--dsw-alias-label-primary)' } }, t('mode.prompt')),
       h(ModeRadios, {
@@ -2096,12 +1756,12 @@ function hostProps(props) {
   return Object.assign({}, chromeHost || {}, inject, props || {});
 }
 
-function NavBar({ view, onNav }) {
+function NavBar({ view, onNav, currentSessionId, currentSessionTitle, onReturnSession }) {
   const items = [
     { id: 'index', label: 'Front Page' },
     { id: 'new', label: 'New Session' },
     { id: 'popular', label: 'Popular' },
-    { id: 'files', label: 'Workspaces' },
+    { id: 'workspaces', label: 'Workspaces' },
     { id: 'favorites', label: 'Favorites' },
     { id: 'settings', label: 'Settings' }
   ];
@@ -2111,7 +1771,17 @@ function NavBar({ view, onNav }) {
       type: 'button',
       'aria-current': view === item.id ? 'page' : undefined,
       onClick: () => onNav(item.id)
-    }, item.label))
+    }, item.label)),
+    view !== 'session' && currentSessionId && typeof onReturnSession === 'function'
+      ? h('button', {
+          type: 'button',
+          className: 'dsh-ex-current-session',
+          'data-dsh-exhentai-current-session': 'true',
+          'aria-label': currentSessionTitle ? `Return to current session: ${currentSessionTitle}` : 'Return to current session',
+          title: currentSessionTitle || 'Return to current session',
+          onClick: onReturnSession
+        }, 'Back to session')
+      : null
   );
 }
 
@@ -2216,348 +1886,6 @@ function SessionTable({ sessions, currentId, mode, onOpen, onFav, favs, showActi
   );
 }
 
-function FileSearchPanel({ native, sessionId, note, onNote, draftAttachments, onRefreshAttachments, onAttach }) {
-  const images = Array.isArray(draftAttachments) ? draftAttachments : [];
-  return h('div', { className: 'dsh-ex-files' },
-    h('p', null, 'Attachments — choose or paste images into the next prompt.'),
-    h('label', { className: 'dsh-ex-attach-button' },
-      'Choose files',
-      h('input', {
-        type: 'file',
-        multiple: true,
-        accept: 'image/*',
-        'aria-label': 'Attach files',
-        onChange: (event) => {
-          const files = event.target.files;
-          const picked = Array.prototype.map.call(files || [], (file) => file.name).join(', ');
-          const ok = onAttach(files);
-          if (onNote) onNote(ok ? (picked ? `Attached: ${picked}` : 'Attached.') : (picked ? `Could not attach ${picked}` : 'Could not attach files.'));
-          if (onRefreshAttachments) onRefreshAttachments();
-          event.target.value = '';
-        }
-      })
-    ),
-    images.length
-      ? h('div', { className: 'dsh-ex-attach-grid' }, images.map((item) => h('div', { key: item.id, className: 'dsh-ex-attach' },
-          item.previewUrl ? h('img', { src: item.previewUrl, alt: item.name }) : h('span', { className: 'dsh-ex-attach-art', 'aria-hidden': 'true' }),
-          h('span', { className: 'dsh-ex-attach-name', title: item.name }, item.name),
-          h('button', {
-            type: 'button',
-            className: 'dsh-ex-text',
-            onClick: () => {
-              try { native.removeDraftImage(sessionId, item.id); } catch {}
-              if (onRefreshAttachments) onRefreshAttachments();
-            }
-          }, 'Remove')
-        )))
-      : h('p', { className: 'dsh-ex-dim' }, 'No attachments yet.'),
-    note ? h('p', { className: 'dsh-ex-dim' }, note) : null
-  );
-}
-
-function QueuePanel({ native, sessionId, queue, running }) {
-  const rows = Array.isArray(queue) ? queue : [];
-  const act = (itemId, action) => {
-    try { native.updateQueue(sessionId, itemId, action); } catch {}
-  };
-  return h('div', { className: 'dsh-ex-adv dsh-ex-queue' },
-    h('p', null, 'Queued messages'),
-    rows.length === 0
-      ? h('p', { className: 'dsh-ex-dim' }, 'No queued messages.')
-      : rows.map((row) => h('div', { key: row.id, className: 'dsh-ex-queue-row' },
-          h('span', { className: 'dsh-ex-queue-text' }, row.text || '(empty message)'),
-          running ? h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => act(row.id, { kind: 'steer' }) }, 'Steer') : null,
-          h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => act(row.id, { kind: 'remove' }) }, 'Remove')
-        )),
-    h('p', { className: 'dsh-ex-dim' }, 'Queued items are delivered after the current turn; Steer merges them into the running turn.')
-  );
-}
-
-function ReferencesPanel({ references, refQuery, setRefQuery, onPick }) {
-  const state = references || { status: 'idle', files: [], sessions: [] };
-  const files = Array.isArray(state.files) ? state.files : [];
-  const sessions = Array.isArray(state.sessions) ? state.sessions : [];
-  const status = state.status || 'idle';
-  return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
-    h('p', null, 'File and session references'),
-    h('input', {
-      type: 'text',
-      className: 'dsh-ex-search-input',
-      value: refQuery || '',
-      placeholder: 'Filter files or sessions…',
-      'aria-label': 'Reference query',
-      onChange: (event) => setRefQuery(event.target.value)
-    }),
-    status === 'loading' ? h('p', { className: 'dsh-ex-dim' }, 'Loading references…') : null,
-    status === 'unavailable'
-      ? h('p', { className: 'dsh-ex-dim' }, 'File/session references are unavailable on this host.')
-      : null,
-    files.length ? h('p', null, 'Files') : null,
-    files.slice(0, 20).map((item, index) => h('button', {
-      key: `file-${index}-${item.path}`,
-      type: 'button',
-      className: 'dsh-ex-plugin-row',
-      onClick: () => onPick('file', item)
-    }, h('span', { className: 'dsh-ex-plugin-title' }, item.path), h('span', { className: 'dsh-ex-plugin-name' }, item.kind))),
-    sessions.length ? h('p', null, 'Sessions') : null,
-    sessions.slice(0, 10).map((item, index) => h('button', {
-      key: `session-${index}-${item.sessionId || item.mention || item.label}`,
-      type: 'button',
-      className: 'dsh-ex-plugin-row',
-      onClick: () => onPick('session', item)
-    }, h('span', { className: 'dsh-ex-plugin-title' }, item.displayTitle || item.label || item.sessionId), h('span', { className: 'dsh-ex-plugin-name' }, item.sessionId || ''))),
-    status === 'ready' && files.length === 0 && sessions.length === 0
-      ? h('p', { className: 'dsh-ex-dim' }, 'No matching files or sessions.')
-      : null
-  );
-}
-
-function HostUtilitiesPanel({ hostUtilities }) {
-  const rows = Array.isArray(hostUtilities) ? hostUtilities : [];
-  return h('div', { className: 'dsh-ex-adv dsh-ex-host-utils' },
-    h('p', null, 'Host panels'),
-    rows.length === 0
-      ? h('p', { className: 'dsh-ex-dim' }, 'No additional host utilities are mounted for this session.')
-      : rows.map((item, index) => h('button', {
-          key: `${item.label}-${index}`,
-          type: 'button',
-          className: 'dsh-ex-plugin-row',
-          onClick: () => { try { item.click(); } catch {} }
-        }, h('span', { className: 'dsh-ex-plugin-title' }, item.label)))
-  );
-}
-
-function sessionNeeded() {
-  return h('div', { className: 'dsh-ex-adv' }, h('p', { className: 'dsh-ex-dim' }, 'Open a session first.'));
-}
-
-function ModelPanel({ sessionId, modelDir, onSelectModel }) {
-  if (!sessionId) return sessionNeeded();
-  const choices = flattenModelChoices(modelDir);
-  const selectedModel = currentModelId(modelDir, choices);
-  return h('div', { className: 'dsh-ex-adv' },
-    h('p', null, 'Model'),
-    modelDir && modelDir.status === 'loading' ? h('p', { className: 'dsh-ex-dim' }, 'Loading models…') : null,
-    modelDir && modelDir.error ? h('p', { className: 'dsh-ex-error' }, modelDir.error) : null,
-    choices.length === 0 && (!modelDir || modelDir.status !== 'loading')
-      ? h('p', { className: 'dsh-ex-dim' }, 'No models available for this session.')
-      : choices.map((item) => h('label', { key: item.id, className: 'dsh-ex-lr', title: `${item.group} / ${item.label}` },
-        h('input', {
-          type: 'radio',
-          name: 'dsh-ex-model',
-          checked: selectedModel === item.id,
-          onChange: () => onSelectModel(item.selection)
-        }),
-        h('span', null),
-        item.group && item.group !== item.label ? `${item.group} — ${item.label}` : item.label
-      ))
-  );
-}
-
-function AccessPanel({ sessionId, permState, onSelectPerm }) {
-  if (!sessionId) return sessionNeeded();
-  const options = permState && Array.isArray(permState.options)
-    ? permState.options.filter((item) => item && item.value && item.value !== 'custom')
-    : [];
-  const currentPerm = permState && permState.currentValue;
-  return h('div', { className: 'dsh-ex-adv' },
-    h('p', null, 'Access mode'),
-    options.length === 0
-      ? h('p', { className: 'dsh-ex-dim' }, 'Permission presets are unavailable.')
-      : options.map((item) => h('label', { key: item.value, className: 'dsh-ex-lr' },
-        h('input', {
-          type: 'radio',
-          name: 'dsh-ex-perm',
-          checked: currentPerm === item.value,
-          onChange: () => onSelectPerm(item.value)
-        }),
-        h('span', null),
-        permissionLabel(item)
-      ))
-  );
-}
-
-function AgentPanel({ native, presetLabel }) {
-  const presets = typeof native.listPresets === 'function' ? native.listPresets() : DEFAULT_PRESETS.slice();
-  const current = String(presetLabel || '').toLowerCase();
-  return h('div', { className: 'dsh-ex-adv' },
-    h('p', null, 'Agent preset'),
-    presets.map((item) => h('label', { key: item.id, className: 'dsh-ex-lr' },
-      h('input', {
-        type: 'radio',
-        name: 'dsh-ex-preset',
-        checked: current === String(item.label || '').toLowerCase()
-          || current.includes(item.id)
-          || current.startsWith(String(item.label || '').toLowerCase().replace(/\s+mode$/, '')),
-        onChange: () => native.selectPreset(item.label)
-      }),
-      h('span', null),
-      item.label
-    )),
-    h('p', { className: 'dsh-ex-dim' }, 'If radios do not apply, the preset is locked for this session; set the default in Host Settings.')
-  );
-}
-
-function EffortPanel({ sessionId, modelDir, onSelectEffort }) {
-  if (!sessionId) return sessionNeeded();
-  const choices = effortChoices(modelDir);
-  const reasoning = reasoningInfo(modelDir);
-  const current = currentEffortValue(modelDir).toLowerCase()
-    || String((reasoning && reasoning.defaultEffort) || '').toLowerCase();
-  return h('div', { className: 'dsh-ex-adv' },
-    h('p', null, 'Reasoning effort'),
-    choices.length === 0
-      ? h('p', { className: 'dsh-ex-dim' }, 'This model route has no selectable reasoning effort.')
-      : choices.map((item) => h('label', {
-        key: item.id,
-        className: 'dsh-ex-lr',
-        onClick: (event) => { event.preventDefault(); onSelectEffort(item.id); }
-      },
-        h('input', {
-          type: 'radio',
-          name: 'dsh-ex-effort',
-          value: item.id,
-          checked: current === String(item.id).toLowerCase(),
-          onChange: () => onSelectEffort(item.id)
-        }),
-        h('span', null),
-        item.label
-      ))
-  );
-}
-
-function CommandsPanel({ native, sessionId, setOpenOpt, onInsertText }) {
-  const [commands, setCommands] = React.useState(null);
-  const [skills, setSkills] = React.useState(null);
-  React.useEffect(() => {
-    let alive = true;
-    if (!sessionId) return undefined;
-    try {
-      Promise.resolve(native.listCommands && native.listCommands(sessionId))
-        .then((value) => { if (alive) setCommands(Array.isArray(value) ? value : null); })
-        .catch(() => {});
-      Promise.resolve(native.listSkills && native.listSkills(sessionId))
-        .then((value) => { if (alive) setSkills(Array.isArray(value) ? value : null); })
-        .catch(() => {});
-    } catch {}
-    return () => { alive = false; };
-  }, [native, sessionId]);
-  const insert = (name) => {
-    const text = `/${name} `;
-    if (typeof onInsertText === 'function') onInsertText(text);
-    else if (typeof native.runCommand === 'function') native.runCommand(sessionId, `/${name}`);
-  };
-  const run = (name, hasInput) => {
-    if (name === 'model') { setOpenOpt('model'); return; }
-    if (name === 'permission') { setOpenOpt('access'); return; }
-    if (name === 'export' && typeof native.openSessionLog === 'function') {
-      native.openSessionLog();
-      return;
-    }
-    if (hasInput) { insert(name); return; }
-    if (typeof native.runCommand === 'function') native.runCommand(sessionId, `/${name}`);
-    else insert(name);
-  };
-  const dynamic = Array.isArray(commands) && commands.length > 0 ? commands : null;
-  const rows = (dynamic || SLASH_COMMANDS).map((item) => ({
-    name: item.name || item.id,
-    description: item.description || item.hint || '',
-    hasInput: Boolean(item.input)
-  }));
-  const skillRows = Array.isArray(skills) ? skills : [];
-  return h('div', { className: 'dsh-ex-adv' },
-    h('p', null, 'Commands'),
-    rows.map((item) => h('p', { key: item.name },
-      h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => run(item.name, item.hasInput) }, item.name),
-      ' — ', item.description
-    )),
-    skillRows.length ? h('p', null, 'Skills') : null,
-    skillRows.map((item) => h('p', { key: `skill-${item.name}` },
-      h('button', { type: 'button', className: 'dsh-ex-text', onClick: () => insert(item.name) }, item.name),
-      ' — ', item.description || ''
-    ))
-  );
-}
-
-function OptionLinks({ items }) {
-  const nodes = [];
-  (Array.isArray(items) ? items : []).filter(Boolean).forEach((item, index) => {
-    if (index) nodes.push(' ');
-    nodes.push('[');
-    nodes.push(h('button', { key: item.id, type: 'button', onClick: item.onClick }, item.label));
-    nodes.push(']');
-  });
-  return h('div', { className: 'dsh-ex-links' }, nodes);
-}
-
-function pluginMention(name, label) {
-  const safe = String(label || name).replace(/[\\\]]/g, (match) => `\\${match}`);
-  return `@[${safe}](dsh-plugin:${name})`;
-}
-
-function pluginLabel(bundle) {
-  const meta = bundle && bundle.meta;
-  const title = meta && meta.title;
-  if (typeof title === 'string' && title) return title;
-  if (title && typeof title === 'object') {
-    const value = title.en || title['zh-CN'] || title.zh;
-    if (typeof value === 'string' && value) return value;
-  }
-  return bundle && bundle.name ? bundle.name : '';
-}
-
-function MentionPanel({ pluginState, onMentionPick }) {
-  const state = pluginState || { status: 'idle', items: [] };
-  if (state.status === 'loading') {
-    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' }, h('p', { className: 'dsh-ex-dim' }, 'Loading plugins…'));
-  }
-  if (state.status !== 'ready') {
-    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
-      h('p', null, 'Plugin references are unavailable on this host.'),
-      h('p', { className: 'dsh-ex-dim' }, 'Use the Voice chip to switch to the native composer for @file and @session references.')
-    );
-  }
-  if (!state.items.length) {
-    return h('div', { className: 'dsh-ex-adv dsh-ex-mention' }, h('p', { className: 'dsh-ex-dim' }, 'No installed plugins to mention.'));
-  }
-  return h('div', { className: 'dsh-ex-adv dsh-ex-mention' },
-    h('p', null, 'Plugin references'),
-    h('div', { className: 'dsh-ex-plugin-list' }, state.items.slice(0, 80).map((bundle) =>
-      h('button', {
-        key: bundle.name,
-        type: 'button',
-        className: 'dsh-ex-plugin-row',
-        title: bundle.name,
-        onClick: () => onMentionPick(bundle)
-      },
-        h('span', { className: 'dsh-ex-plugin-title' }, pluginLabel(bundle) || bundle.name),
-        pluginLabel(bundle) !== bundle.name ? h('span', { className: 'dsh-ex-plugin-name' }, bundle.name) : null
-      )
-    ))
-  );
-}
-
-function optionLinkLabel(open, id, noun, value) {
-  if (open === id) return `Hide ${noun}`;
-  const shown = shortLabel(value, '');
-  return shown ? `${noun}: ${shown}` : noun;
-}
-
-function OpenOptionPanel(props) {
-  const which = props.openOpt;
-  if (which === 'model') return h(ModelPanel, props);
-  if (which === 'access') return h(AccessPanel, props);
-  if (which === 'agent') return h(AgentPanel, props);
-  if (which === 'effort') return h(EffortPanel, props);
-  if (which === 'commands') return h(CommandsPanel, props);
-  if (which === 'files') return h(FileSearchPanel, props);
-  if (which === 'mention') return h(MentionPanel, props);
-  if (which === 'queue') return h(QueuePanel, props);
-  if (which === 'references') return h(ReferencesPanel, Object.assign({}, props, { onPick: props.onPickReference }));
-  if (which === 'host') return h(HostUtilitiesPanel, props);
-  return null;
-}
-
 function RenameDialog({ draft, setDraft, error, onCancel, onConfirm }) {
   return h('div', { className: 'dsh-ex-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Rename session' },
     h('div', { className: 'dsh-ex-modal-box' },
@@ -2584,15 +1912,46 @@ function RenameDialog({ draft, setDraft, error, onCancel, onConfirm }) {
 }
 
 function IndexPane({
-  sessions, currentId, mode, setMode, query, setQuery, chips, cats, toggleCat,
-  page, setPage, pageSize, onOpen, onFav, favs, onClear, onRename, onFork, onArchive
+  sessions, currentId, mode, setMode, query, onQueryChange, onSearch, onClear,
+  chips, cats, toggleCat, page, setPage, pageSize, filter,
+  workspaceFilter, workspaceOptions, onWorkspaceFilter,
+  onOpen, onFav, favs, onRename, onFork, onArchive,
+  initialScrollTop, scrollRequest, onScroll
 }) {
+  const scrollRef = React.useRef(null);
+  const appliedNonceRef = React.useRef(scrollRequest ? scrollRequest.nonce : 0);
+  React.useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const target = Math.max(0, Number(initialScrollTop) || 0);
+    el.scrollTop = target;
+    const raf = typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame(() => {
+          if (el.isConnected && Math.abs(el.scrollTop - target) > 1) el.scrollTop = target;
+        })
+      : null;
+    return () => {
+      if (raf !== null && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(raf);
+    };
+  }, []);
+  React.useEffect(() => {
+    if (!scrollRequest || scrollRequest.nonce === appliedNonceRef.current) return;
+    appliedNonceRef.current = scrollRequest.nonce;
+    const el = scrollRef.current;
+    if (el) el.scrollTop = Math.max(0, Number(scrollRequest.top) || 0);
+  }, [scrollRequest && scrollRequest.nonce]);
   const start = page * pageSize;
   const pageRows = sessions.slice(start, start + pageSize);
   const pageCount = Math.max(1, Math.ceil(sessions.length / pageSize));
   const ticks = 24;
   const tickOn = Math.min(ticks - 1, Math.round((page / Math.max(pageCount - 1, 1)) * (ticks - 1)));
-  return h('div', { className: 'dsh-ex-index' },
+  const wss = Array.isArray(workspaceOptions) ? workspaceOptions : [];
+  return h('div', {
+    className: 'dsh-ex-index',
+    'data-filter': filter || 'all',
+    ref: scrollRef,
+    onScroll: (event) => { if (typeof onScroll === 'function') onScroll(event.currentTarget.scrollTop); }
+  },
     h('div', { className: 'dsh-ex-ido' },
       h('h1', { className: 'dsh-ex-ih' }, 'DeepSeek Harness — ', h('a', { href: '#', onClick: (event) => event.preventDefault() }, 'Now With Hentais')),
       h('div', { className: 'dsh-ex-idi' },
@@ -2604,11 +1963,25 @@ function IndexPane({
             placeholder: 'Search Keywords',
             maxLength: 200,
             'aria-label': 'Search sessions',
-            onChange: (event) => { setQuery(event.target.value); setPage(0); }
+            onChange: (event) => onQueryChange(event.target.value)
           }),
-          h('input', { type: 'button', value: 'Search', onClick: () => setPage(0) }),
+          h('input', { type: 'button', value: 'Search', onClick: onSearch }),
           h('input', { type: 'button', value: 'Clear', onClick: onClear })
         )
+      ),
+      h('div', { className: 'dsh-ex-workspaces', role: 'group', 'aria-label': 'Workspace filter' },
+        wss.map((item) => h('button', {
+          key: item.key,
+          type: 'button',
+          className: 'dsh-ex-workspace',
+          'data-dsh-exhentai-workspace': item.key,
+          'aria-pressed': workspaceFilter === item.key,
+          'data-active': workspaceFilter === item.key ? 'true' : undefined,
+          onClick: () => onWorkspaceFilter(item.key)
+        }, item.label)),
+        wss.length <= 1
+          ? h('span', { className: 'dsh-ex-dim', 'data-dsh-exhentai-workspace-empty': 'true' }, 'No workspaces')
+          : null
       ),
       h('div', { className: 'dsh-ex-range', 'aria-hidden': 'true' },
         Array.from({ length: ticks }).map((_, index) => h('button', {
@@ -2650,7 +2023,7 @@ function IndexPane({
 
 function SettingsPane({
   t: tProp, enabled, setEnabled, chips, setChips, mode, setMode,
-  nativeSidebar, setNativeSidebar, composerMode, setComposerMode,
+  nativeSidebar, setNativeSidebar,
   appearance, setAppearance, native, onHostSettings,
   presetLabel, permState, onSelectPerm, sessionId, modelDir, onSelectModel,
   localeRev
@@ -2733,18 +2106,6 @@ function SettingsPane({
             markRightSidebarFlag();
             setLocalRightBar(id === 'show');
           }
-        })
-      ),
-      h('div', { className: 'dsh-ex-optouter' },
-        h('p', null, t('composer.hint')),
-        h(OptRadios, {
-          name: 'dsh-ex-composer',
-          value: composerMode,
-          options: [
-            { id: 'skin', label: t('composer.skin') },
-            { id: 'native', label: t('composer.native') }
-          ],
-          onChange: setComposerMode
         })
       ),
       h('h2', null, t('display.title')),
@@ -2844,260 +2205,28 @@ function SettingsPane({
   );
 }
 
-function ComposerDock({
-  title, modelLabel, meter, query, setQuery,
-  openOpt, setOpenOpt, native, sessionId, onSent,
-  modelDir, onSelectModel, onSelectEffort, permState, onSelectPerm,
-  fileNote, onFileNote, draftFiles, onDraftFiles, presetLabel,
-  onSetComposerMode
-}) {
-  const inputRef = React.useRef(null);
-  const [pluginState, setPluginState] = React.useState({ status: 'idle', items: [] });
-  const toggleMention = () => {
-    const next = openOpt === 'mention' ? null : 'mention';
-    setOpenOpt(next);
-    if (next === null || pluginState.status !== 'idle') return;
-    setPluginState({ status: 'loading', items: [] });
-    Promise.resolve()
-      .then(() => (typeof native.listPlugins === 'function' ? native.listPlugins() : null))
-      .then((items) => {
-        setPluginState(Array.isArray(items) && items.length
-          ? { status: 'ready', items }
-          : { status: items === null ? 'unavailable' : 'ready', items: items || [] });
-      })
-      .catch(() => setPluginState({ status: 'unavailable', items: [] }));
-  };
-  const insertText = (text) => {
-    const value = String(text || '');
-    if (!value) return;
-    const element = inputRef.current;
-    const start = element && typeof element.selectionStart === 'number' ? element.selectionStart : query.length;
-    const end = element && typeof element.selectionEnd === 'number' ? element.selectionEnd : start;
-    const before = query.slice(0, start);
-    const after = query.slice(end);
-    const lead = before && !/\s$/.test(before) ? ' ' : '';
-    const trail = after && !/^\s/.test(after) ? ' ' : '';
-    setQuery(`${before}${lead}${value}${trail}${after}`);
-    setOpenOpt(null);
-    window.requestAnimationFrame(() => {
-      try {
-        element.focus();
-        const caret = before.length + lead.length + value.length;
-        element.setSelectionRange(caret, caret);
-      } catch {}
-    });
-  };
-  const insertMention = (bundle) => {
-    if (!bundle || !bundle.name) return;
-    insertText(pluginMention(bundle.name, pluginLabel(bundle) || bundle.name));
-  };
-  const [queue, setQueue] = React.useState([]);
-  const [running, setRunning] = React.useState(false);
-  const [draftAttachments, setDraftAttachments] = React.useState([]);
-  const [hostUtilities, setHostUtilities] = React.useState([]);
-  React.useEffect(() => {
-    if (!sessionId) {
-      setQueue([]);
-      setRunning(false);
-      setDraftAttachments([]);
-      return undefined;
-    }
-    const refresh = () => {
-      try { setQueue(Array.isArray(native.readQueue && native.readQueue(sessionId)) ? native.readQueue(sessionId) : []); } catch {}
-      try { setRunning(Boolean(native.isRunning && native.isRunning(sessionId))); } catch {}
-      try { setDraftAttachments(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
-      try { setHostUtilities(Array.isArray(native.listHostUtilities && native.listHostUtilities()) ? native.listHostUtilities() : []); } catch {}
-    };
-    refresh();
-    let unsubscribe = null;
-    try { unsubscribe = native.subscribeQueue ? native.subscribeQueue(sessionId, refresh) : null; } catch {}
-    const timer = window.setInterval(refresh, 1200);
-    return () => {
-      if (typeof unsubscribe === 'function') unsubscribe();
-      window.clearInterval(timer);
-    };
-  }, [sessionId, native]);
-  const refreshAttachments = () => {
-    try { setDraftAttachments(Array.isArray(native.readDraftImages && native.readDraftImages(sessionId)) ? native.readDraftImages(sessionId) : []); } catch {}
-  };
-  const attach = (fileList) => {
-    const ok = native.attachFiles(fileList, sessionId);
-    refreshAttachments();
-    return ok;
-  };
-  const [refQuery, setRefQuery] = React.useState('');
-  const [references, setReferences] = React.useState({ status: 'idle', files: [], sessions: [] });
-  const loadReferences = (value) => {
-    setReferences((current) => ({ ...current, status: 'loading' }));
-    Promise.resolve()
-      .then(() => (typeof native.listReferences === 'function' ? native.listReferences(sessionId, value) : null))
-      .then((result) => {
-        if (!result) { setReferences({ status: 'unavailable', files: [], sessions: [] }); return; }
-        setReferences({ status: 'ready', files: result.files || [], sessions: result.sessions || [] });
-      })
-      .catch(() => setReferences({ status: 'unavailable', files: [], sessions: [] }));
-  };
-  const toggleReferences = () => {
-    const next = openOpt === 'references' ? null : 'references';
-    setOpenOpt(next);
-    if (next) loadReferences(refQuery);
-  };
-  React.useEffect(() => {
-    if (openOpt !== 'references' || !sessionId) return undefined;
-    const timer = window.setTimeout(() => loadReferences(refQuery), 220);
-    return () => window.clearTimeout(timer);
-  }, [refQuery, openOpt, sessionId]);
-  const pickReference = (kind, item) => {
-    if (!item) return;
-    if (kind === 'session') {
-      insertText(item.mention || '');
-      return;
-    }
-    const path = String(item.path || '');
-    if (!path) return;
-    const mention = /[\s"]/u.test(path) ? `@"${path}"` : `@${path}${item.kind === 'directory' ? '/' : ''}`;
-    insertText(mention);
-  };
-  const useVoice = () => {
-    try { if (typeof onSetComposerMode === 'function') onSetComposerMode('native'); } catch {}
-    let tries = 0;
-    const timer = window.setInterval(() => {
-      tries += 1;
-      let clicked = false;
-      try { clicked = Boolean(native.clickVoiceInput && native.clickVoiceInput()); } catch {}
-      if (clicked || tries > 25) window.clearInterval(timer);
-    }, 120);
-  };
-  // The two right-pane chips only make sense on a host that ships the right
-  // sidebar. The panel mounts with the host shell, which can land slightly after
-  // the overlay does, so re-check for a while before giving up on them.
-  const [rightPane, setRightPane] = React.useState(() => {
-    try { return Boolean(native.hostHasRightPane && native.hostHasRightPane()); } catch { return false; }
-  });
-  React.useEffect(() => {
-    if (rightPane) return undefined;
-    const timer = window.setInterval(() => {
-      let live = false;
-      try { live = Boolean(native.hostHasRightPane && native.hostHasRightPane()); } catch {}
-      if (live) {
-        window.clearInterval(timer);
-        setRightPane(true);
-      }
-    }, 1000);
-    const stop = window.setTimeout(() => window.clearInterval(timer), 20000);
-    return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(stop);
-    };
-  }, [rightPane, native]);
-  const send = () => {
-    if (native.sendPrompt(query, sessionId)) {
-      setQuery('');
-      if (onSent) onSent();
-    }
-  };
-  const toggle = (id) => setOpenOpt(openOpt === id ? null : id);
-  const permLabel = permissionLabel({
-    value: permState && permState.currentValue,
-    name: permState && permState.currentValue
-  });
-  const effort = currentEffortValue(modelDir);
-  const groups = Array.isArray(meter) ? meter : [];
-  const meterNodes = [];
-  groups.forEach((group, index) => {
-    if (index) meterNodes.push(h('span', { key: `sep-${index}`, className: 'dsh-ex-gsep' }, '|'));
-    meterNodes.push(h('span', { key: `g-${index}` }, group));
-  });
-  return h('div', { className: 'dsh-ex-composer' },
-    h('div', { className: 'dsh-ex-gm' },
-      h('div', { className: 'dsh-ex-gn' }, title || 'Untitled gallery'),
-      h('div', { className: 'dsh-ex-gj' }, modelLabel || 'Select model'),
-      groups.length ? h('div', { className: 'dsh-ex-gmeta', 'aria-label': 'Session stats' }, ...meterNodes) : null
-    ),
-    h('div', { className: 'dsh-ex-idi' },
-      h('div', { className: 'dsh-ex-search-row' },
-        h('textarea', {
-          ref: inputRef,
-          value: query,
-          placeholder: 'Search Keywords',
-          maxLength: 8000,
-          rows: 3,
-          'aria-label': 'Prompt',
-          onChange: (event) => setQuery(event.target.value),
-          onKeyDown: (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } },
-          onDragOver: (event) => event.preventDefault(),
-          onDrop: (event) => {
-            event.preventDefault();
-            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
-              attach(event.dataTransfer.files);
-            }
-          },
-          onPaste: (event) => {
-            const items = event.clipboardData && event.clipboardData.items;
-            if (!items) return;
-            const files = Array.prototype.map.call(items, (item) => (item.kind === 'file' ? item.getAsFile() : null)).filter(Boolean);
-            if (files.length) {
-              event.preventDefault();
-              attach(files);
-            }
-          }
-        }),
-        h('input', { type: 'button', value: 'Search', onClick: send }),
-        h('input', { type: 'button', value: 'Clear', onClick: () => setQuery('') })
-      ),
-      h(OptionLinks, {
-        items: [
-          { id: 'model', label: optionLinkLabel(openOpt, 'model', 'Model', modelLabel), onClick: () => toggle('model') },
-          { id: 'access', label: optionLinkLabel(openOpt, 'access', 'Access', permLabel), onClick: () => toggle('access') },
-          { id: 'files', label: optionLinkLabel(openOpt, 'files', 'Files', (draftAttachments.length || (draftFiles || []).length) ? `${draftAttachments.length || draftFiles.length} queued` : ''), onClick: () => toggle('files') },
-          { id: 'agent', label: optionLinkLabel(openOpt, 'agent', 'Agent', presetLabel), onClick: () => toggle('agent') },
-          { id: 'effort', label: optionLinkLabel(openOpt, 'effort', 'Effort', effort), onClick: () => toggle('effort') },
-          { id: 'commands', label: optionLinkLabel(openOpt, 'commands', 'Commands', ''), onClick: () => toggle('commands') },
-          { id: 'mention', label: optionLinkLabel(openOpt, 'mention', '@ Plugins', ''), onClick: toggleMention },
-          { id: 'references', label: optionLinkLabel(openOpt, 'references', '@ Files', ''), onClick: toggleReferences },
-          { id: 'voice', label: 'Voice', onClick: useVoice },
-          queue.length ? { id: 'queue', label: optionLinkLabel(openOpt, 'queue', 'Queue', `${queue.length} pending`), onClick: () => toggle('queue') } : null,
-          running ? { id: 'stop', label: 'Stop', onClick: () => { try { native.stopGeneration(sessionId); } catch {} } } : null,
-          hostUtilities.length ? { id: 'host', label: optionLinkLabel(openOpt, 'host', 'Host', ''), onClick: () => toggle('host') } : null,
-          ...(rightPane ? [
-            { id: 'wsfiles', label: 'Workspace files', onClick: () => native.openRightPane('files') },
-            { id: 'terminal', label: 'New terminal', onClick: () => native.openRightPane('terminal') }
-          ] : [])
-        ]
-      })
-    ),
-    h(OpenOptionPanel, {
-      openOpt, setOpenOpt, native, sessionId, modelDir, onSelectModel, onSelectEffort,
-      permState, onSelectPerm, presetLabel,
-      note: fileNote, onNote: onFileNote, draftFiles, onDraftFiles,
-      pluginState, onMentionPick: insertMention,
-      draftAttachments, onRefreshAttachments: refreshAttachments, onAttach: attach,
-      queue, running, sessionId, hostUtilities, onInsertText: insertText,
-      references, refQuery, setRefQuery, onPickReference: pickReference
-    })
-  );
-}
-
-function StatusFooter({ composerMode, onSwitchSkin }) {
+function StatusFooter() {
   return h('footer', { className: 'dsh-ex-dp' },
     h('div', { className: 'dsh-ex-status' },
       h('a', {
         href: 'https://github.com/lisongxuan/ds-hentai',
         target: '_blank',
         rel: 'noopener noreferrer'
-      }, 'ds-hentai'),
-      composerMode === 'native' && typeof onSwitchSkin === 'function'
-        ? h('button', { type: 'button', className: 'dsh-ex-back', onClick: onSwitchSkin }, 'Skin composer')
-        : null
+      }, 'ds-hentai')
     )
   );
 }
+
+const NO_HOST_PANEL = Object.freeze({ active: false, id: null });
+const readNoHostPanel = () => NO_HOST_PANEL;
+const subscribeNoHostPanel = () => () => {};
 
 function ChromeShell(props) {
   const host = hostProps(props);
   const native = host.native || {
     readConnection: () => ({ state: 'unknown', label: 'idle' }),
     selectSession: () => false,
+    openSession: () => false,
     startSession: () => false,
     openSettings: () => false,
     closeSettings: () => false,
@@ -3105,14 +2234,6 @@ function ChromeShell(props) {
     readLocale: () => '',
     setLocale: () => false,
     openConfigFile: () => false,
-    openWorkspace: () => false,
-    sendPrompt: () => false,
-    attachFiles: () => false,
-    openModelPicker: () => false,
-    openSearch: () => false,
-    openCommands: () => false,
-    openRightPane: () => false,
-    hostHasRightPane: () => false,
     listSessions: readDomSessions,
     renameSession: async () => false,
     forkSession: async () => null,
@@ -3122,17 +2243,17 @@ function ChromeShell(props) {
     selectModel: async () => false,
     readPermissions: () => null,
     setPermission: async () => false,
-    listDraftFiles: () => [],
-    runCommand: () => false,
-    openSessionLog: () => false,
     readPreset: () => '',
     listPresets: () => DEFAULT_PRESETS.slice(),
     selectPreset: () => false,
-    readSessionStats: () => ({ stats: null, tokens: null }),
-    listPlugins: async () => null,
-    clickVoiceInput: () => false
+    readSessionStats: () => ({ stats: null, tokens: null })
   };
 
+  const hostPanelState = useStore(
+    typeof host.getHostPanel === 'function' ? host.getHostPanel : readNoHostPanel,
+    typeof host.subscribeHostPanel === 'function' ? host.subscribeHostPanel : subscribeNoHostPanel,
+    NO_HOST_PANEL
+  );
   const sessionSnap = typeof props.useSessions === 'function'
     ? props.useSessions((state) => state)
     : null;
@@ -3146,7 +2267,6 @@ function ChromeShell(props) {
   const chipsEnabled = useStore(host.getChips, host.subscribeChips, true);
   const cats = useStore(host.getCats, host.subscribeCats, CATEGORIES.map((item) => item.id));
   const nativeSidebar = useStore(host.getNativeSidebar, host.subscribeNativeSidebar, true);
-  const composerMode = useStore(host.getComposerMode, host.subscribeComposerMode, 'skin');
   const appearance = useStore(host.getAppearance, host.subscribeAppearance, 'system');
   const localeRev = useStore(host.getLocaleRev, host.subscribeLocale, 0);
   const t = typeof host.t === 'function' ? host.t : fallbackT;
@@ -3156,42 +2276,83 @@ function ChromeShell(props) {
   const setModel = host.setModel || (() => {});
   const setCats = host.setCats || (() => {});
   const setNativeSidebar = host.setNativeSidebar || (() => {});
-  const setComposerMode = host.setComposerMode || (() => {});
   const setEnabled = host.setEnabled || (() => {});
   const setAppearance = host.setAppearance || (() => {});
 
   const [view, setView] = React.useState('session');
   const [filter, setFilter] = React.useState('all');
   const [query, setQuery] = React.useState('');
-  const [prompt, setPrompt] = React.useState('');
+  const [workspaceFilter, setWorkspaceFilter] = React.useState('all');
   const [page, setPage] = React.useState(0);
-  const [openOpt, setOpenOpt] = React.useState(null);
   const [presetLabel, setPresetLabel] = React.useState('');
-  const [fileNote, setFileNote] = React.useState('');
-  const [draftFiles, setDraftFiles] = React.useState([]);
   const [sessions, setSessions] = React.useState([]);
-  const [meter, setMeter] = React.useState([]);
   const [modelDir, setModelDir] = React.useState({ current: null, groups: [], status: 'idle', error: null });
   const [permState, setPermState] = React.useState(null);
   const [renameState, setRenameState] = React.useState(null);
+  const [actionError, setActionError] = React.useState(null);
+  const [scrollRequest, setScrollRequest] = React.useState({ nonce: 0, top: 0 });
+  const indexScrollRef = React.useRef(0);
+  const overlayEpochRef = React.useRef(0);
 
-  const currentId = (sessions.find((item) => item.selected) || {}).id || null;
+  const hookedSessions = pickSessions(sessionSnap);
+  const hookedSelectedId = (hookedSessions.find((item) => item.selected) || {}).id || null;
+  const currentId = (sessions.find((item) => item.selected) || {}).id
+    || hookedSelectedId
+    || retainedSessionId(sessionSnap)
+    || null;
 
+  const viewSurface = view === 'session' ? 'session' : view === 'settings' ? 'settings' : 'index';
   React.useLayoutEffect(() => {
-    const surface = view === 'session' ? 'session' : view === 'settings' ? 'settings' : 'index';
-    if (document.body) {
-      document.body.setAttribute('data-dsh-exhentai-view', surface);
-      markChromeFlags(nativeSidebar, composerMode);
-      syncNativePageFlag();
-    }
-  }, [view, nativeSidebar, composerMode]);
-
+    if (!active) return;
+    if (!document.body) return;
+    document.body.setAttribute('data-dsh-exhentai-view', viewSurface);
+    markChromeFlags(nativeSidebar);
+    syncNativePageFlag();
+  }, [active, viewSurface, nativeSidebar]);
 
   React.useEffect(() => {
     if (view === 'settings') return undefined;
     if (typeof native.closeSettings === 'function') native.closeSettings();
     return undefined;
   }, [view]);
+
+  const currentSeenRef = React.useRef(null);
+  const currentPrimedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!currentPrimedRef.current) {
+      // Prime from the first mounted value, even when no session is current
+      // yet: a later external selection (new session, native row, shortcut)
+      // in an initially empty profile must still leave a gallery page.
+      currentSeenRef.current = currentId;
+      currentPrimedRef.current = true;
+      return;
+    }
+    if (currentId === currentSeenRef.current) return;
+    currentSeenRef.current = currentId;
+    if (currentId && view !== 'session') setView('session');
+  }, [currentId, view]);
+
+  const panelSeenRef = React.useRef(null);
+  React.useEffect(() => {
+    const nextPanel = {
+      active: Boolean(hostPanelState && hostPanelState.active),
+      id: hostPanelState && hostPanelState.id ? String(hostPanelState.id) : null
+    };
+    if (panelSeenRef.current === null) {
+      panelSeenRef.current = nextPanel;
+      return;
+    }
+    const previous = panelSeenRef.current;
+    panelSeenRef.current = nextPanel;
+    const opened = nextPanel.active && (!previous.active || previous.id !== nextPanel.id);
+    if (opened && view !== 'session') setView('session');
+  }, [hostPanelState, view]);
+
+  React.useEffect(() => {
+    if (!actionError) return undefined;
+    const timer = window.setTimeout(() => setActionError(null), ACTION_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [actionError]);
 
   React.useEffect(() => {
     let scheduled = null;
@@ -3203,20 +2364,9 @@ function ChromeShell(props) {
       const snap = workspaceSnap || (typeof native.listWorkspaces === 'function' ? native.listWorkspaces() : null);
       setSessions(decorateSessions(Array.isArray(raw) ? raw : [], snap));
       const current = (Array.isArray(raw) ? raw : []).find((item) => item.selected);
-      if (typeof native.readPermissions === 'function') {
-        if (current) setPermState(native.readPermissions(current.id) || null);
-        if (current && typeof native.listDraftFiles === 'function') {
-          setDraftFiles(native.listDraftFiles(current.id) || []);
-        }
+      if (typeof native.readPermissions === 'function' && current) {
+        setPermState(native.readPermissions(current.id) || null);
       }
-      const pv = current && current.projectionValues || {};
-      const live = current && typeof native.readSessionStats === 'function'
-        ? native.readSessionStats(current.id)
-        : null;
-      setMeter(formatSessionMeter(
-        (live && live.stats) || pv.sessionStats,
-        (live && live.tokens) || pv.tokenUsage
-      ));
       if (typeof native.readPreset === 'function') setPresetLabel(native.readPreset() || '');
     };
     const schedule = () => {
@@ -3262,6 +2412,27 @@ function ChromeShell(props) {
     ));
   }, [sessions, currentId, modelDir]);
 
+  const workspaceItems = workspaceSnap && Array.isArray(workspaceSnap.items) ? workspaceSnap.items : [];
+  const workspaceOptions = [{ key: 'all', label: 'All workspaces' }];
+  const seenWorkspaces = new Set(['all']);
+  for (const item of workspaceItems) {
+    if (!item) continue;
+    const rawKey = item.workspaceId || item.id || item.path || '';
+    const label = item.title || pathBasename(item.path) || (rawKey ? String(rawKey) : '');
+    let key = rawKey === undefined || rawKey === null || rawKey === '' ? '' : String(rawKey);
+    if (!key && label) key = `name:${label}`;
+    if (!key || seenWorkspaces.has(key)) continue;
+    seenWorkspaces.add(key);
+    workspaceOptions.push({ key, label: label || key });
+  }
+  for (const session of labeledSessions) {
+    const key = sessionWorkspaceKey(session);
+    if (!key || seenWorkspaces.has(key)) continue;
+    seenWorkspaces.add(key);
+    workspaceOptions.push({ key, label: session.workspace || key.replace(/^name:/, '') });
+  }
+  const activeWorkspaceFilter = workspaceOptions.some((item) => item.key === workspaceFilter) ? workspaceFilter : 'all';
+
   const chipItems = React.useMemo(() => galleryButtons(labeledSessions), [labeledSessions]);
   const chipIds = chipItems.map((item) => item.id);
   const storedCats = Array.isArray(cats) ? cats : [];
@@ -3276,57 +2447,157 @@ function ChromeShell(props) {
       if (enabledCats.length && !ids.some((id) => enabledCats.includes(id))) return false;
       if (q && !(String(session.title) + ' ' + String(session.subtitle || '') + ' ' + sessionTags(session).join(' ')).toLowerCase().includes(q)) return false;
       if (filter === 'favorites' && !favList.includes(session.id)) return false;
+      if (activeWorkspaceFilter !== 'all' && sessionWorkspaceKey(session) !== activeWorkspaceFilter) return false;
       return true;
     });
     if (filter === 'popular') {
       rows = rows.slice().sort((a, b) => (b.pages || 0) - (a.pages || 0) || postedMs(b) - postedMs(a));
     }
     return rows;
-  }, [labeledSessions, enabledCats, query, filter, favList]);
+  }, [labeledSessions, enabledCats, query, filter, favList, activeWorkspaceFilter]);
 
-  const modelChoices = flattenModelChoices(modelDir);
-  const modelLabel = currentModelLabel(modelDir, modelChoices)
-    || (labeledSessions.find((item) => item.id === currentId) || {}).model
-    || '';
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  React.useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
 
-  const openSession = (session) => {
-    const entered = () => {
+  const errorTextOf = (error) => {
+    if (!error) return '';
+    if (typeof error === 'string') return error;
+    return String(error.message || error);
+  };
+  const reportError = (prefix, error) => {
+    const detail = errorTextOf(error);
+    setActionError(detail ? `${prefix}: ${detail}` : prefix);
+  };
+  const resetIndexScroll = () => {
+    indexScrollRef.current = 0;
+    setScrollRequest((request) => ({ nonce: request.nonce + 1, top: 0 }));
+  };
+  const onIndexScroll = (top) => {
+    if (Number.isFinite(top)) indexScrollRef.current = Math.max(0, top);
+  };
+  const closeHostPanel = () => {
+    try { if (typeof host.dismissHostPanel === 'function') host.dismissHostPanel(); } catch {}
+  };
+  const openOverlayView = (nextView) => {
+    if (nextView !== 'session') {
+      overlayEpochRef.current += 1;
+      if (hostPanelState && hostPanelState.active) closeHostPanel();
+      // Supersede any pending host navigation (New Session / workspace
+      // connect) so it cannot open a session underneath a gallery page the
+      // user just entered. This only aborts navigation hosts' own AbortSignal
+      // observes; it never cancels running work.
+      try { if (typeof host.beginHostNavigation === 'function') host.beginHostNavigation(); } catch {}
+    }
+    setView(nextView);
+  };
+  const setIndexQuery = (next) => {
+    setQuery(String(next || ''));
+    setPage(0);
+    resetIndexScroll();
+  };
+  const searchIndex = () => {
+    setPage(0);
+    resetIndexScroll();
+  };
+  const clearIndex = () => {
+    setQuery('');
+    setPage(0);
+    resetIndexScroll();
+  };
+  const setIndexPage = (next) => {
+    const numeric = Number(next);
+    if (!Number.isFinite(numeric)) return;
+    setPage(Math.max(0, Math.min(totalPages - 1, Math.round(numeric))));
+    resetIndexScroll();
+  };
+  const setIndexWorkspaceFilter = (key) => {
+    setWorkspaceFilter(String(key || 'all'));
+    setPage(0);
+    resetIndexScroll();
+  };
+  const startNewSession = () => {
+    try {
+      const result = native.startSession();
+      if (result === false) {
+        reportError('Could not start a new session.');
+        return;
+      }
       setView('session');
-      setFilter('all');
+    } catch (error) {
+      reportError('Could not start a new session', error);
+    }
+  };
+  const openSession = (session) => {
+    const epoch = overlayEpochRef.current;
+    // A slow legacy fallback (collapsed workspace row polling) must not pull
+    // the user out of a gallery page they navigated to meanwhile.
+    const entered = () => { if (overlayEpochRef.current === epoch) setView('session'); };
+    const reportOpenFailure = (error) => {
+      console.warn('[ds-hentai] open session failed:', session && session.id, error || '');
+      reportError('Could not open session', error);
     };
     try {
-      const result = native.selectSession(session, props);
-      // A failed selection used to switch the overlay to the session surface
-      // anyway, leaving an empty/previous conversation on screen. Stay in the
-      // gallery unless the host actually accepted (or is about to accept) the
-      // navigation.
+      const invoke = typeof native.openSession === 'function' ? native.openSession : native.selectSession;
+      const result = typeof invoke === 'function' ? invoke(session) : false;
       if (result === false) {
-        console.warn('[ds-hentai] open session failed:', session && session.id);
+        reportOpenFailure();
         return;
       }
       if (result && typeof result.then === 'function') {
-        result.then((ok) => { if (ok !== false) entered(); }, () => {});
+        result.then((ok) => { if (ok === false) reportOpenFailure(); else entered(); }, (error) => reportOpenFailure(error));
         return;
       }
       entered();
     } catch (error) {
-      console.warn('[ds-hentai] open session threw:', error);
+      reportOpenFailure(error);
     }
   };
   const onNav = (id) => {
-    if (id === 'index') { setView('index'); setFilter('all'); setPage(0); return; }
-    if (id === 'popular') { setView('index'); setFilter('popular'); setPage(0); return; }
-    if (id === 'favorites') { setView('index'); setFilter('favorites'); setPage(0); return; }
-    if (id === 'files') {
-      setView('session');
-      if (typeof native.openWorkspace === 'function') native.openWorkspace();
+    setActionError(null);
+    if (id === 'index') {
+      // From the session surface, Front Page returns to the last gallery
+      // view (nav filter, workspace filter, query, page and scroll restored by
+      // the retained state + IndexPane layout effect). From the gallery or
+      // Settings it is an explicit "all sessions" reset.
+      if (view !== 'session') {
+        setFilter('all');
+        setWorkspaceFilter('all');
+        setQuery('');
+        setPage(0);
+        resetIndexScroll();
+      }
+      openOverlayView('index');
       return;
     }
-    if (id === 'settings') { setView('settings'); return; }
-    if (id === 'new') {
-      native.startSession();
-      setView('session');
+    if (id === 'popular') {
+      setFilter('popular');
+      setPage(0);
+      resetIndexScroll();
+      openOverlayView('index');
+      return;
     }
+    if (id === 'favorites') {
+      setFilter('favorites');
+      setPage(0);
+      resetIndexScroll();
+      openOverlayView('index');
+      return;
+    }
+    if (id === 'workspaces') {
+      if (filter !== 'workspaces') {
+        setFilter('workspaces');
+        setWorkspaceFilter('all');
+      }
+      setPage(0);
+      resetIndexScroll();
+      openOverlayView('index');
+      return;
+    }
+    if (id === 'settings') { openOverlayView('settings'); return; }
+    if (id === 'new') startNewSession();
   };
   const toggleCat = (id) => {
     const next = enabledCats.includes(id) ? enabledCats.filter((item) => item !== id) : enabledCats.concat(id);
@@ -3339,16 +2610,22 @@ function ChromeShell(props) {
     setRenameState({ id: session.id, draft: session.title || '', error: null });
   };
   const onFork = (session) => {
-    Promise.resolve(native.forkSession(session.id)).then(() => {
+    setActionError(null);
+    Promise.resolve().then(() => native.forkSession(session.id)).then((childId) => {
+      if (childId === false) throw new Error('The host refused the fork.');
       setView('session');
-      setFilter('all');
-    }).catch(() => {});
+    }).catch((error) => {
+      reportError('Could not fork session', error);
+    });
   };
   const onArchive = (session) => {
-    Promise.resolve(native.archiveSession(session.id)).then(() => {
+    setActionError(null);
+    Promise.resolve().then(() => native.archiveSession(session.id)).then((ok) => {
+      if (ok === false) throw new Error('The host refused the archive.');
       setFavs(favList.filter((id) => id !== session.id));
-      if (session.id === currentId) setView('session');
-    }).catch(() => {});
+    }).catch((error) => {
+      reportError('Could not archive session', error);
+    });
   };
   const onSelectModel = (selection) => {
     if (!currentId) return;
@@ -3412,29 +2689,54 @@ function ChromeShell(props) {
 
   const navView = view === 'index' ? (filter === 'all' ? 'index' : filter) : view;
   const currentSession = labeledSessions.find((item) => item.id === currentId) || labeledSessions.find((item) => item.selected) || null;
+  const currentSessionTitle = (currentSession && currentSession.title) || '';
+  const returnToSession = () => { setActionError(null); setView('session'); };
   const tree = h('div', { className: 'dsh-ex-chrome', 'data-dsh-ex-chrome': 'true' },
     h('div', { className: 'dsh-ex-desktop-drag', 'aria-hidden': 'true' }),
-    h(NavBar, { view: navView, onNav }),
+    h(NavBar, {
+      view: navView,
+      onNav,
+      currentSessionId: currentId,
+      currentSessionTitle,
+      onReturnSession: returnToSession
+    }),
+    actionError
+      ? h('div', {
+          className: 'dsh-ex-notice dsh-ex-error',
+          role: 'alert',
+          'data-dsh-exhentai-notice': 'error',
+          title: 'Dismiss',
+          onClick: () => setActionError(null)
+        }, actionError)
+      : null,
     view === 'index' ? h(IndexPane, {
       sessions: filtered,
       currentId,
       mode,
       setMode,
       query,
-      setQuery,
+      onQueryChange: setIndexQuery,
+      onSearch: searchIndex,
+      onClear: clearIndex,
       chips: chipItems,
       cats: enabledCats,
       toggleCat,
-      page,
-      setPage,
-      pageSize: 25,
+      page: safePage,
+      setPage: setIndexPage,
+      pageSize: PAGE_SIZE,
+      filter,
+      workspaceFilter: activeWorkspaceFilter,
+      workspaceOptions,
+      onWorkspaceFilter: setIndexWorkspaceFilter,
       onOpen: openSession,
       onFav: toggleFav,
       favs: favList,
-      onClear: () => { setQuery(''); setPage(0); },
       onRename,
       onFork,
-      onArchive
+      onArchive,
+      initialScrollTop: indexScrollRef.current,
+      scrollRequest,
+      onScroll: onIndexScroll
     }) : null,
     view === 'settings' ? h(SettingsPane, {
       t,
@@ -3446,8 +2748,6 @@ function ChromeShell(props) {
       setMode,
       nativeSidebar,
       setNativeSidebar,
-      composerMode,
-      setComposerMode,
       appearance,
       setAppearance,
       native,
@@ -3460,28 +2760,6 @@ function ChromeShell(props) {
       onSelectModel,
       localeRev
     }) : null,
-    view === 'session' && composerMode === 'skin' ? h(ComposerDock, {
-      title: currentSession && currentSession.title,
-      modelLabel,
-      meter,
-      query: prompt,
-      setQuery: setPrompt,
-      openOpt,
-      setOpenOpt,
-      native,
-      sessionId: currentId,
-      modelDir,
-      onSelectModel,
-      onSelectEffort,
-      permState,
-      onSelectPerm,
-      fileNote,
-      onFileNote: setFileNote,
-      draftFiles,
-      onDraftFiles: setDraftFiles,
-      presetLabel,
-      onSetComposerMode: setComposerMode
-    }) : null,
     renameState ? h(RenameDialog, {
       draft: renameState.draft,
       setDraft: (draft) => setRenameState(Object.assign({}, renameState, { draft, error: null })),
@@ -3489,10 +2767,7 @@ function ChromeShell(props) {
       onCancel: () => setRenameState(null),
       onConfirm: confirmRename
     }) : null,
-    h(StatusFooter, {
-      composerMode,
-      onSwitchSkin: () => setComposerMode('skin')
-    })
+    h(StatusFooter)
   );
   return tree;
 }
@@ -3771,9 +3046,12 @@ function apply(ctx) {
   const regionSubscribers = new Set();
   const catsSubscribers = new Set();
   const sidebarSubscribers = new Set();
-  const composerSubscribers = new Set();
   const appearanceSubscribers = new Set();
   const localeSubscribers = new Set();
+  hostPanelActive = false;
+  hostPanelId = null;
+  hostPanelKnown = false;
+  hostPanelListeners.clear();
   const restoreOnBoot = readEnabled();
   let active = false;
   let chipsEnabled = readChipsEnabled();
@@ -3783,38 +3061,81 @@ function apply(ctx) {
   let region = readRegion();
   let cats = readCats();
   let nativeSidebar = readNativeSidebar();
-  let composerMode = readComposerMode();
   let previousTheme = readPreviousTheme();
   let wantEnabled = restoreOnBoot;
-  let bootRestorePending = restoreOnBoot;
   let retryTimer = null;
-  let settleTimer = null;
-  let reassertTimer = null;
+  let selfThemeSwitch = null;
+  const selfThemeWriteTargets = new Set();
+  let lastHostSettingsSnapshot = null;
+  let lastHostSettingsRevision = null;
+  let lastHostSettingsPreference = null;
   let disposed = false;
   let localeRev = 0;
+  let stopPanelInfo = null;
   const native = createNativeBridge(ctx);
   try { registerSettingsLocales(ctx); } catch {}
   const hostT = bindSettingsT(ctx);
 
-  const clearBootTimers = () => {
+  const clearRetryTimer = () => {
     if (retryTimer !== null) window.clearTimeout(retryTimer);
-    if (settleTimer !== null) window.clearTimeout(settleTimer);
-    if (reassertTimer !== null) window.clearTimeout(reassertTimer);
     retryTimer = null;
-    settleTimer = null;
-    reassertTimer = null;
   };
-  const notify = (set, value) => { for (const subscriber of set) subscriber(value); };
+  const notify = (set, value) => {
+    for (const subscriber of set) {
+      try { subscriber(value); } catch {}
+    }
+  };
+  const activeThemeSnapshot = () => {
+    try { return ctx.theme.getTheme(); } catch { return null; }
+  };
+  // Switch the host theme on the skin's own behalf. The synchronous
+  // theme/change handler consumes the matching marker; an external change to
+  // the same id arriving later is never swallowed.
+  const switchHostTheme = (id) => {
+    const before = activeThemeSnapshot();
+    const already = !!(before && before.active
+      && before.active.id === id
+      && (id === THEME_ID || before.preference === id));
+    if (already) return false;
+    selfThemeSwitch = id;
+    try {
+      ctx.theme.setTheme(id);
+    } catch (error) {
+      selfThemeSwitch = null;
+      throw error;
+    }
+    if (selfThemeSwitch !== null) {
+      const after = activeThemeSnapshot();
+      const current = after && (after.preference === id || (after.active && after.active.id === id));
+      if (current) selfThemeSwitch = null;
+    }
+    // A built-in switch also writes the Host preference asynchronously; its
+    // later echo is our own write, not an external Appearance change.
+    if (BUILTIN_THEMES.has(id)) selfThemeWriteTargets.add(id);
+    return true;
+  };
+  const adoptPreviousTheme = (snapshot) => {
+    if (!snapshot || !BUILTIN_THEMES.has(snapshot.preference)) return;
+    if (previousTheme === snapshot.preference) return;
+    previousTheme = snapshot.preference;
+    writePreviousTheme(previousTheme);
+    notify(appearanceSubscribers, previousTheme);
+  };
   const markActive = (next, persist = true) => {
     active = next === true;
-    if (active) {
-      document.body.setAttribute('data-dsh-exhentai-active', 'true');
-      markChromeFlags(nativeSidebar, composerMode);
-    } else {
-      document.body.removeAttribute('data-dsh-exhentai-active');
-      document.body.removeAttribute('data-dsh-exhentai-view');
-      document.body.removeAttribute('data-dsh-exhentai-sidebar');
-      document.body.removeAttribute('data-dsh-exhentai-composer');
+    if (document.body) {
+      if (active) {
+        document.body.setAttribute('data-dsh-exhentai-active', 'true');
+        markChromeFlags(nativeSidebar);
+        if (hostPanelId !== null) document.body.setAttribute(HOST_PANEL_ATTR, hostPanelId);
+      } else {
+        document.body.removeAttribute('data-dsh-exhentai-active');
+        document.body.removeAttribute('data-dsh-exhentai-view');
+        document.body.removeAttribute('data-dsh-exhentai-sidebar');
+        document.body.removeAttribute('data-dsh-exhentai-composer');
+        document.body.removeAttribute(NATIVE_PAGE_ATTR);
+        document.body.removeAttribute(HOST_PANEL_ATTR);
+      }
     }
     if (persist) writeEnabled(active);
     notify(subscribers, active);
@@ -3853,40 +3174,78 @@ function apply(ctx) {
   const setNativeSidebarValue = (next) => {
     nativeSidebar = next === true;
     writeNativeSidebar(nativeSidebar);
-    markChromeFlags(nativeSidebar, composerMode);
+    markChromeFlags(nativeSidebar);
     notify(sidebarSubscribers, nativeSidebar);
-  };
-  const setComposerModeValue = (next) => {
-    composerMode = COMPOSER_MODES.includes(next) ? next : 'skin';
-    writeComposerMode(composerMode);
-    markChromeFlags(nativeSidebar, composerMode);
-    notify(composerSubscribers, composerMode);
   };
   const setAppearanceValue = (next) => {
     if (!BUILTIN_THEMES.has(next)) return;
     previousTheme = next;
     writePreviousTheme(previousTheme);
-    try { ctx.theme.setTheme(next); } catch {}
+    const snapshot = activeThemeSnapshot();
+    const skinActive = !!(snapshot && snapshot.active && snapshot.active.id === THEME_ID);
+    if (!skinActive && !wantEnabled) {
+      try { switchHostTheme(next); } catch {}
+    }
     notify(appearanceSubscribers, previousTheme);
   };
   const setEnabled = (next) => {
-    wantEnabled = next === true;
-    writeEnabled(wantEnabled);
-    if (next) {
-      const snapshot = ctx.theme.getTheme();
-      if (BUILTIN_THEMES.has(snapshot.preference)) {
-        previousTheme = snapshot.preference;
-        writePreviousTheme(previousTheme);
-      }
-      if (snapshot.active.id !== THEME_ID) ctx.theme.setTheme(THEME_ID);
-      else markActive(true, false);
-    } else {
-      bootRestorePending = false;
-      clearBootTimers();
-      const snapshot = ctx.theme.getTheme();
-      if (snapshot.active.id === THEME_ID) ctx.theme.setTheme(previousTheme);
-      else markActive(false, false);
+    const enabling = next === true;
+    const initialEvidence = readHostSettingsState(ctx);
+    lastHostSettingsSnapshot = initialEvidence ? initialEvidence.snapshot : null;
+    lastHostSettingsRevision = initialEvidence && initialEvidence.revision !== undefined
+      ? initialEvidence.revision
+      : null;
+    lastHostSettingsPreference = initialEvidence && typeof initialEvidence.preference === 'string'
+      ? initialEvidence.preference
+      : null;
+    wantEnabled = enabling;
+    writeEnabled(enabling);
+    if (!enabling) {
+      clearRetryTimer();
+      const snapshot = activeThemeSnapshot();
+      try {
+        if (snapshot && snapshot.active && snapshot.active.id === THEME_ID) {
+          switchHostTheme(previousTheme);
+        }
+      } catch {}
+      markActive(false, false);
+      return;
     }
+    const snapshot = activeThemeSnapshot();
+    adoptPreviousTheme(snapshot);
+    clearRetryTimer();
+    if (snapshot && snapshot.active && snapshot.active.id === THEME_ID) {
+      markActive(true, false);
+      return;
+    }
+    try {
+      switchHostTheme(THEME_ID);
+      if (!active) {
+        const after = activeThemeSnapshot();
+        if (after && after.active && after.active.id === THEME_ID) markActive(true, false);
+      }
+    } catch {
+      wantEnabled = false;
+      writeEnabled(false);
+      clearRetryTimer();
+      markActive(false, false);
+    }
+  };
+  const dismissHostPanel = () => {
+    try {
+      const layout = readLayoutService(ctx);
+      if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null);
+    } catch {}
+  };
+  const beginHostNavigation = () => {
+    try {
+      const layout = readLayoutService(ctx);
+      if (layout && typeof layout.beginNavigation === 'function') {
+        layout.beginNavigation();
+        return true;
+      }
+    } catch {}
+    return false;
   };
 
   ctx.effect(() => ctx.theme.register(THEME), 'ds-hentai: theme registration');
@@ -3906,52 +3265,100 @@ function apply(ctx) {
   } catch {}
   ctx.effect(() => () => {
     disposed = true;
-    clearBootTimers();
+    clearRetryTimer();
+    selfThemeSwitch = null;
+    selfThemeWriteTargets.clear();
   }, 'ds-hentai: startup synchronization cleanup');
 
   ctx.on('theme/change', (snapshot) => {
-    const isRetro = snapshot.active.id === THEME_ID;
-    if (isRetro) {
-      markActive(true, false);
-      if (bootRestorePending) {
-        if (settleTimer !== null) window.clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(() => {
-          settleTimer = null;
-          bootRestorePending = false;
-        }, 2500);
+    if (!snapshot || !snapshot.active) return;
+    const isSkin = snapshot.active.id === THEME_ID;
+    // Read the Host's durable settings evidence before deciding: a settings
+    // write elsewhere (welcome ack, onboarding close, …) triggers the Host's
+    // ThemeRuntime.adopt(), which re-emits the durable built-in preference.
+    // That adoption arrives with a refreshed settings snapshot/revision; a
+    // user Appearance click publishes synchronously BEFORE its host write, so
+    // its settings snapshot is still the previously seen one.
+    const hostState = readHostSettingsState(ctx);
+    const hostSnapshot = hostState ? hostState.snapshot : null;
+    const hostRevision = hostState && hostState.revision !== undefined ? hostState.revision : null;
+    const hostSnapshotChanged = hostSnapshot !== null
+      && lastHostSettingsSnapshot !== null
+      && hostSnapshot !== lastHostSettingsSnapshot;
+    const hostRevisionChanged = hostRevision !== null
+      && lastHostSettingsRevision !== null
+      && hostRevision !== lastHostSettingsRevision;
+    const hostPreference = hostState && typeof hostState.preference === 'string' ? hostState.preference : null;
+    // A changed durable preference means something explicitly wrote a new
+    // Appearance preference (or the Host loaded a different stored one): that
+    // is never adopted back to the skin. Only an unchanged durable preference
+    // combined with a settings refresh is an unrelated Host adopt.
+    let hostPreferenceChanged = hostPreference !== null
+      && lastHostSettingsPreference !== null
+      && hostPreference !== lastHostSettingsPreference;
+    // A durable preference written by the skin's own earlier built-in switch
+    // (disable → quick re-enable, or an appearance choice while disabled) is
+    // an echo of our write, not an external Appearance change.
+    if (hostPreference !== null && selfThemeWriteTargets.has(hostPreference)) {
+      selfThemeWriteTargets.delete(hostPreference);
+      if (hostPreferenceChanged) hostPreferenceChanged = false;
+    }
+    if (hostSnapshot !== null) lastHostSettingsSnapshot = hostSnapshot;
+    if (hostState && hostState.revision !== undefined) lastHostSettingsRevision = hostRevision;
+    if (hostPreference !== null) lastHostSettingsPreference = hostPreference;
+    const self = selfThemeSwitch !== null
+      && (snapshot.preference === selfThemeSwitch || snapshot.active.id === selfThemeSwitch);
+    if (self) selfThemeSwitch = null;
+    if (isSkin) {
+      if (!wantEnabled) {
+        wantEnabled = true;
+        writeEnabled(true);
       }
+      markActive(true, false);
       return;
     }
-
-    if (bootRestorePending) {
-      markActive(false, false);
-      if (settleTimer !== null) window.clearTimeout(settleTimer);
-      settleTimer = null;
-      if (retryTimer !== null) window.clearTimeout(retryTimer);
-      retryTimer = window.setTimeout(() => {
-        retryTimer = null;
-        if (!disposed && bootRestorePending) setEnabled(true);
-      }, 0);
+    if (self) {
+      // Our own switch back to a built-in theme (disable or appearance choice).
+      if (!wantEnabled) markActive(false, false);
       return;
     }
-
     if (wantEnabled) {
-      if (reassertTimer !== null) window.clearTimeout(reassertTimer);
-      reassertTimer = window.setTimeout(() => {
-        reassertTimer = null;
-        if (!disposed && wantEnabled) {
-          const live = ctx.theme.getTheme();
-          if (live.active.id !== THEME_ID) ctx.theme.setTheme(THEME_ID);
-        }
-      }, 0);
+      // Host synchronization is only recognised with actual evidence: the
+      // Host's durable settings snapshot/revision refreshed while its durable
+      // preference value stayed the same, and the re-emitted preference is
+      // that same durable value (built-in or third-party alike). Any active
+      // switch — a new durable value, a matching event with no refresh, or no
+      // evidence source — is external and yields immediately.
+      const hostAdoption = Boolean(hostState && hostState.ready
+        && typeof hostPreference === 'string' && hostPreference === snapshot.preference
+        && !hostPreferenceChanged
+        && (hostSnapshotChanged || hostRevisionChanged));
+      if (hostAdoption) {
+        adoptPreviousTheme(snapshot);
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          if (disposed || !wantEnabled) return;
+          try {
+            switchHostTheme(THEME_ID);
+          } catch {
+            wantEnabled = false;
+            writeEnabled(false);
+            markActive(false, false);
+          }
+        }, 0);
+        return;
+      }
+      // A deliberate external theme change wins: persist the skin as disabled
+      // and never switch back on our own.
+      wantEnabled = false;
+      writeEnabled(false);
+      clearRetryTimer();
+      adoptPreviousTheme(snapshot);
+      markActive(false, false);
       return;
     }
-
-    if (BUILTIN_THEMES.has(snapshot.preference)) {
-      previousTheme = snapshot.preference;
-      writePreviousTheme(previousTheme);
-      notify(appearanceSubscribers, previousTheme);
-    }
+    adoptPreviousTheme(snapshot);
     markActive(false, false);
   });
 
@@ -3965,20 +3372,28 @@ function apply(ctx) {
     document.head.appendChild(style);
 
     document.documentElement.setAttribute('data-dsh-exhentai-installed', 'true');
-    document.body.setAttribute('data-dsh-exhentai-chips', chipsEnabled ? 'on' : 'off');
-    markChromeFlags(nativeSidebar, composerMode);
+    if (document.body) {
+      document.body.setAttribute('data-dsh-exhentai-chips', chipsEnabled ? 'on' : 'off');
+      markChromeFlags(nativeSidebar);
+    }
 
     const stopDesktopInset = watchDesktopInset();
 
     return () => {
       stopDesktopInset();
       style.remove();
-      document.body.removeAttribute('data-dsh-exhentai-active');
-      document.body.removeAttribute('data-dsh-exhentai-chips');
-      document.body.removeAttribute('data-dsh-exhentai-view');
-      document.body.removeAttribute('data-dsh-exhentai-sidebar');
-      document.body.removeAttribute('data-dsh-exhentai-composer');
-      document.body.removeAttribute(NATIVE_PAGE_ATTR);
+      clearRetryTimer();
+      selfThemeWriteTargets.clear();
+      if (document.body) {
+        document.body.removeAttribute('data-dsh-exhentai-active');
+        document.body.removeAttribute('data-dsh-exhentai-chips');
+        document.body.removeAttribute('data-dsh-exhentai-view');
+        document.body.removeAttribute('data-dsh-exhentai-sidebar');
+        document.body.removeAttribute('data-dsh-exhentai-right-sidebar');
+        document.body.removeAttribute('data-dsh-exhentai-composer');
+        document.body.removeAttribute(NATIVE_PAGE_ATTR);
+        document.body.removeAttribute(HOST_PANEL_ATTR);
+      }
       document.documentElement.removeAttribute('data-dsh-exhentai-installed');
       subscribers.clear();
       chipsSubscribers.clear();
@@ -3988,9 +3403,12 @@ function apply(ctx) {
       regionSubscribers.clear();
       catsSubscribers.clear();
       sidebarSubscribers.clear();
-      composerSubscribers.clear();
       appearanceSubscribers.clear();
       localeSubscribers.clear();
+      hostPanelListeners.clear();
+      hostPanelActive = false;
+      hostPanelId = null;
+      hostPanelKnown = false;
     };
   }, 'ds-hentai: scoped stylesheet');
 
@@ -4024,9 +3442,10 @@ function apply(ctx) {
     getNativeSidebar: () => nativeSidebar,
     setNativeSidebar: setNativeSidebarValue,
     subscribeNativeSidebar: bind(sidebarSubscribers, () => nativeSidebar),
-    getComposerMode: () => composerMode,
-    setComposerMode: setComposerModeValue,
-    subscribeComposerMode: bind(composerSubscribers, () => composerMode),
+    getHostPanel: hostPanelSnapshot,
+    subscribeHostPanel,
+    dismissHostPanel,
+    beginHostNavigation,
     getAppearance: () => previousTheme,
     setAppearance: setAppearanceValue,
     subscribeAppearance: bind(appearanceSubscribers, () => previousTheme),
@@ -4054,9 +3473,6 @@ function apply(ctx) {
       getNativeSidebar: () => nativeSidebar,
       setNativeSidebar: setNativeSidebarValue,
       subscribeNativeSidebar: bind(sidebarSubscribers, () => nativeSidebar),
-      getComposerMode: () => composerMode,
-      setComposerMode: setComposerModeValue,
-      subscribeComposerMode: bind(composerSubscribers, () => composerMode),
       t: hostT,
       getLocaleRev: () => localeRev,
       subscribeLocale: bind(localeSubscribers, () => localeRev)
@@ -4093,9 +3509,10 @@ function apply(ctx) {
         getNativeSidebar: () => nativeSidebar,
         setNativeSidebar: setNativeSidebarValue,
         subscribeNativeSidebar: bind(sidebarSubscribers, () => nativeSidebar),
-        getComposerMode: () => composerMode,
-        setComposerMode: setComposerModeValue,
-        subscribeComposerMode: bind(composerSubscribers, () => composerMode),
+        getHostPanel: hostPanelSnapshot,
+        subscribeHostPanel,
+        dismissHostPanel,
+        beginHostNavigation,
         getAppearance: () => previousTheme,
         setAppearance: setAppearanceValue,
         subscribeAppearance: bind(appearanceSubscribers, () => previousTheme),
@@ -4111,14 +3528,17 @@ function apply(ctx) {
   }
 
   // Track native central panels so the session chrome can step aside (see
-  // syncNativePageFlag). The view effect re-syncs on overlay navigation, and
-  // the panel subscription covers panels opening and closing in place.
+  // syncNativePageFlag) and so an externally opened panel collapses a gallery
+  // overlay page. The view effect re-syncs on overlay navigation.
   const panelInfo = readLayoutPanelInfo(ctx);
-  let stopPanelInfo = null;
   if (panelInfo && typeof panelInfo.subscribe === 'function') {
     const readPanel = () => {
-      try { hostPanelActive = Boolean(panelInfo.getSnapshot && panelInfo.getSnapshot().activePanelId); } catch { hostPanelActive = false; }
-      syncNativePageFlag();
+      let nextId = null;
+      try {
+        const snap = panelInfo.getSnapshot && panelInfo.getSnapshot();
+        nextId = snap && snap.activePanelId !== undefined && snap.activePanelId !== null ? String(snap.activePanelId) : null;
+      } catch { nextId = null; }
+      setHostPanelId(nextId);
     };
     try {
       readPanel();
@@ -4132,7 +3552,10 @@ function apply(ctx) {
       ctx.effect(() => () => {
         if (typeof stopPanelInfo === 'function') stopPanelInfo();
         stopPanelInfo = null;
+        hostPanelListeners.clear();
         hostPanelActive = false;
+        hostPanelId = null;
+        hostPanelKnown = false;
       }, 'ds-hentai: native page tracking');
     } catch {
       // Older Cordis versions may not accept this effect shape; the

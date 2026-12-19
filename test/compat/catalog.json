@@ -1,7 +1,7 @@
 {
   "plugin": "ds-hentai",
   "baseline": "0.1.0-rc.6",
-  "verifiedThrough": "0.2.3-alpha.3",
+  "verifiedThrough": "0.3.0-rc.4",
   "installFrom": "0.0.1-rc.5",
   "peerRange": ">=0.0.1-rc.5 <0.1.0 || >=0.1.0-0 <0.1.1 || >=0.1.1-0 <0.1.2 || >=0.1.2-0 <0.1.3 || >=0.1.3-0 <0.1.4 || >=0.1.4-0 <0.1.5 || >=0.1.5-0 <0.1.6 || >=0.1.6-0 <0.1.7 || >=0.1.7-0 <0.1.8 || >=0.1.8-0 <0.1.9 || >=0.1.9-0 <0.1.10 || >=0.1.10-0 <0.1.11 || >=0.1.11-0 <0.1.12 || >=0.1.12-0 <0.1.13 || >=0.1.13-0 <0.1.14 || >=0.1.14-0 <0.1.15 || >=0.1.15-0 <0.1.16 || >=0.1.16-0 <0.1.17 || >=0.1.17-0 <0.1.18 || >=0.1.18-0 <0.1.19 || >=0.1.19-0 <0.2.0 || >=0.2.0-0 <0.2.1 || >=0.2.1-0 <0.2.2 || >=0.2.2-0 <0.2.3 || >=0.2.3-0 <0.2.4 || >=0.2.4-0 <0.2.5 || >=0.2.5-0 <0.2.6 || >=0.2.6-0 <0.2.7 || >=0.2.7-0 <0.2.8 || >=0.2.8-0 <0.2.9 || >=0.2.9-0 <0.3.0 || >=0.3.0-0 <0.3.1 || >=0.3.1-0 <0.3.2 || >=0.3.2-0 <0.3.3 || >=0.3.3-0 <0.3.4 || >=0.3.4-0 <0.3.5 || >=0.3.5-0 <0.3.6 || >=0.3.6-0 <0.3.7 || >=0.3.7-0 <0.3.8 || >=0.3.8-0 <0.3.9 || >=0.3.9-0 <0.4.0 || >=0.4.0-0 || >=1.0.0-0 || >=2.0.0-0",
   "cli": "@deepseek-ai/dsh",
@@ -70,6 +70,30 @@
       "policy": "stable-and-gallery-green"
     },
     {
+      "id": "0.3.0-rc.2",
+      "kind": "npm",
+      "version": "0.3.0-rc.2",
+      "face": "full-rc6",
+      "layers": ["l2"],
+      "policy": "stable-and-gallery-green"
+    },
+    {
+      "id": "0.3.0-rc.3",
+      "kind": "npm",
+      "version": "0.3.0-rc.3",
+      "face": "full-rc6",
+      "layers": ["l2", "l3"],
+      "policy": "stable-and-gallery-green"
+    },
+    {
+      "id": "0.3.0-rc.4",
+      "kind": "npm",
+      "version": "0.3.0-rc.4",
+      "face": "full-rc6",
+      "layers": ["l2", "l3"],
+      "policy": "stable-and-gallery-green"
+    },
+    {
       "id": "latest",
       "kind": "npm",
       "version": "latest",
@@ -118,7 +142,13 @@
     "chrome": ".dsh-ex-chrome",
     "style": "style[data-plugin=\"ds-hentai\"]",
     "chipsOn": "body[data-dsh-exhentai-chips=\"on\"]",
-    "composerSkin": "body[data-dsh-exhentai-composer=\"skin\"]",
+    "composerSeat": "[data-composer-seat]",
+    "composerInput": "[data-composer-input]",
+    "composerCard": "[data-composer-card]",
+    "composerDock": "[data-composer-dock]",
+    "workspaceFilter": "[data-dsh-exhentai-workspace]",
+    "currentSession": ".dsh-ex-current-session",
+    "nativePage": "body[data-dsh-exhentai-native-page=\"true\"]",
     "sidebarOff": "body[data-dsh-exhentai-sidebar=\"off\"]",
     "sidebarOn": "body[data-dsh-exhentai-sidebar=\"on\"]"
   },
@@ -180,7 +210,28 @@
     {
       "id": "conversation",
       "name": "@deepseek-ai/dsh-client-ui-conversation",
-      "needles": []
+      "needles": [
+        {
+          "id": "data-composer-seat",
+          "layer": "best-effort",
+          "pattern": "data-composer-seat"
+        },
+        {
+          "id": "data-composer-input",
+          "layer": "best-effort",
+          "pattern": "data-composer-input"
+        },
+        {
+          "id": "data-composer-card",
+          "layer": "best-effort",
+          "pattern": "data-composer-card"
+        },
+        {
+          "id": "data-composer-dock",
+          "layer": "best-effort",
+          "pattern": "data-composer-dock"
+        }
+      ]
     },
     {
       "id": "chat",
@@ -195,7 +246,28 @@
     {
       "id": "workspace",
       "name": "@deepseek-ai/dsh-client-ui-workspace",
-      "needles": []
+      "needles": [
+        {
+          "id": "openSession",
+          "layer": "best-effort",
+          "pattern": "openSession"
+        },
+        {
+          "id": "forkSession",
+          "layer": "best-effort",
+          "pattern": "forkSession"
+        },
+        {
+          "id": "startSession",
+          "layer": "best-effort",
+          "pattern": "startSession"
+        },
+        {
+          "id": "archiveSession",
+          "layer": "best-effort",
+          "pattern": "archiveSession"
+        }
+      ]
     },
     {
       "id": "sidebar-right",

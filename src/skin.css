@@ -1,5 +1,9 @@
 /* ExHentai.org-inspired gallery chrome for the DSH Web GUI.
-   Structural layer + token decorations. Inactive installs do not alter the stock UI. */
+   Structural layer + token decorations. Inactive installs do not alter the stock UI.
+   Scope discipline: the ExHentai control look applies to the skin's own chrome
+   (.dsh-ex-*), the native left sidebar, the native composer card/editor, native
+   dialogs and the right sidebar. Third-party plugin surfaces, portalled menus
+   and native scrollbars keep the host's own styling/tokens. */
 
 /* ==== Palette map (token layer already sets --dsw-alias-* on body) ==== */
 body[data-dsh-exhentai-active="true"] {
@@ -14,8 +18,8 @@ body[data-dsh-exhentai-active="true"] {
   --ex-text: #f1f1f1;
   --ex-text-link: #dddddd;
   --ex-text-link-hover: #eeeeee;
-  --ex-text-dim: #8f8f8f;
-  --ex-text-muted: #777777;
+  --ex-text-dim: #b8b8b8;
+  --ex-text-muted: #8f8f8f;
   --ex-border-input: #8d8d8d;
   --ex-border-input-hover: #aeaeae;
   --ex-border-input-active: #c3c3c3;
@@ -38,9 +42,7 @@ body[data-dsh-exhentai-active="true"] {
   --ex-cta: #ab9f60;
   --ex-chrome-nav: 32px;
   --ex-chrome-foot: 42px;
-  --ex-chrome-compose: 210px;
   --ex-session-col: 1200px;
-  font-family: Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--ex-text);
   background: var(--ex-bg-base);
 }
@@ -50,22 +52,29 @@ body[data-dsh-exhentai-active="true"] #root {
   text-align: left;
 }
 
-body[data-dsh-exhentai-active="true"] a {
+/* Links and rules only inside surfaces this skin owns/skins. */
+body[data-dsh-exhentai-active="true"] :where(.dsh-ex-chrome, [data-sidebar-right-panel][data-sidebar-right-open]) a {
   color: var(--ex-text-link);
   text-decoration: none;
 }
-body[data-dsh-exhentai-active="true"] a:hover { color: var(--ex-text-link-hover); }
-body[data-dsh-exhentai-active="true"] hr {
+body[data-dsh-exhentai-active="true"] :where(.dsh-ex-chrome, [data-sidebar-right-panel][data-sidebar-right-open]) a:hover {
+  color: var(--ex-text-link-hover);
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome hr {
   background: var(--ex-text);
   height: 1px;
   border: 0;
 }
 
-/* ==== Base form / control chrome (do not restyle native icon buttons) ==== */
-body[data-dsh-exhentai-active="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
-body[data-dsh-exhentai-active="true"] textarea,
-body[data-dsh-exhentai-active="true"] select,
-body[data-dsh-exhentai-active="true"] [contenteditable="true"] {
+/* ==== ExHentai form chrome, scoped ====
+   Own chrome, native dialogs, the native left sidebar and the right sidebar use
+   the reference 2px gray control look. The composer editor is handled in its
+   own block below (the card is the frame, the editor stays borderless). */
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  textarea,
+  select
+) {
   font-family: inherit;
   color: var(--ex-text) !important;
   -webkit-text-fill-color: var(--ex-text) !important;
@@ -75,58 +84,85 @@ body[data-dsh-exhentai-active="true"] [contenteditable="true"] {
   border-radius: 3px;
   outline: none;
 }
-body[data-dsh-exhentai-active="true"] select {
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(select) {
   font-weight: 700;
   padding: 4px;
   min-height: 27px;
 }
-body[data-dsh-exhentai-active="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover,
-body[data-dsh-exhentai-active="true"] textarea:hover,
-body[data-dsh-exhentai-active="true"] select:hover,
-body[data-dsh-exhentai-active="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
-body[data-dsh-exhentai-active="true"] textarea:focus,
-body[data-dsh-exhentai-active="true"] select:focus {
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(option) {
+  background: var(--ex-bg-base);
+  color: var(--ex-text);
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome :where(input[type="button"], input[type="submit"]) {
+  min-height: 26px;
+  line-height: 20px;
+  padding: 1px 5px 2px;
+  margin: 0 2px;
+  font-size: 9pt;
+}
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  textarea,
+  select
+):hover,
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  textarea,
+  select
+):focus {
   background: var(--ex-bg-input-hover);
   border-color: var(--ex-border-input-hover);
 }
-body[data-dsh-exhentai-active="true"] textarea:active {
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome textarea:active {
   background: radial-gradient(#1a1a1a, var(--ex-bg-input-hover));
   border-color: var(--ex-border-input-active);
 }
-body[data-dsh-exhentai-active="true"] ::placeholder {
-  color: var(--ex-text-dim);
-  -webkit-text-fill-color: var(--ex-text-dim);
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) ::placeholder {
+  color: #8a8a8a;
+  -webkit-text-fill-color: #8a8a8a;
   opacity: 1;
 }
-body[data-dsh-exhentai-active="true"] ::selection {
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open], [data-composer-seat], [class*="_composerSeat"]) ::selection {
   background: var(--ex-border-input);
   color: #1a1a1a;
 }
-body[data-dsh-exhentai-active="true"] input:disabled,
-body[data-dsh-exhentai-active="true"] select:disabled,
-body[data-dsh-exhentai-active="true"] textarea:disabled {
+body[data-dsh-exhentai-active="true"] :is(.dsh-ex-chrome, [data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]), [class*="_sidebarCol"], [data-sidebar-right-panel][data-sidebar-right-open]) :where(
+  input:disabled,
+  select:disabled,
+  textarea:disabled
+) {
   color: #8a8a8a;
+  -webkit-text-fill-color: #8a8a8a;
   cursor: default;
 }
 
-/* ==== Scrollbars: narrow gray rails ==== */
+/* ==== Scrollbars: narrow gray rails on the page and the gallery only ====
+   Native panes keep DSH's own token-driven scrollbar (do not paint every
+   third-party scroll container with a 12px rail). */
 body[data-dsh-exhentai-active="true"]::-webkit-scrollbar,
-body[data-dsh-exhentai-active="true"] *::-webkit-scrollbar { width: 12px; height: 12px; }
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
 body[data-dsh-exhentai-active="true"]::-webkit-scrollbar-track,
-body[data-dsh-exhentai-active="true"] *::-webkit-scrollbar-track {
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome ::-webkit-scrollbar-track {
   background: var(--ex-bg-base);
   border-left: 1px solid var(--ex-border-box);
 }
 body[data-dsh-exhentai-active="true"]::-webkit-scrollbar-thumb,
-body[data-dsh-exhentai-active="true"] *::-webkit-scrollbar-thumb {
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome ::-webkit-scrollbar-thumb {
   background: linear-gradient(90deg, #5a5f66 0%, #4f535b 60%, #45484f 100%);
   border: 1px solid #6a6f77;
   border-radius: 3px;
 }
 body[data-dsh-exhentai-active="true"]::-webkit-scrollbar-thumb:hover,
-body[data-dsh-exhentai-active="true"] *::-webkit-scrollbar-thumb:hover { background: var(--ex-border-input); }
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome ::-webkit-scrollbar-thumb:hover {
+  background: var(--ex-border-input);
+}
 body[data-dsh-exhentai-active="true"]::-webkit-scrollbar-corner,
-body[data-dsh-exhentai-active="true"] *::-webkit-scrollbar-corner { background: var(--ex-bg-base); }
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome ::-webkit-scrollbar-corner {
+  background: var(--ex-bg-base);
+}
 
 /* DSH Desktop: gallery chrome is position:fixed so it sits in the reserved
    nav band. --ex-desktop-inset is the command-bar overlap for framed
@@ -160,7 +196,8 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) {
   padding-bottom: var(--ex-chrome-foot);
   box-sizing: border-box;
 }
-/* Desktop already offsets in-flow columns for its caption. Extra body padding
+/* On the DSH Web desktop shell the nav band sits above the body; on DSH Desktop
+   the frame already offsets in-flow columns for its caption. Extra body padding
    shoved the overlay down (nav too low) and clipped the native sidebar. On
    DSH Desktop >= 0.2.0 the body must stay at 0 too: padding there moves the
    Windows caption row down while the native window controls stay at the window
@@ -171,8 +208,7 @@ html[data-windows-titlebar] body[data-dsh-exhentai-active="true"]:has(.dsh-ex-ch
 html[data-platform="darwin"] body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) {
   padding-top: 0;
 }
-html:is([data-dsh-desktop="true"], [data-windows-titlebar], [data-platform="darwin"]) body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) [class*="_centerCol"],
-html:is([data-dsh-desktop="true"], [data-windows-titlebar], [data-platform="darwin"]) body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) [class*="_detailsCol"] {
+html:is([data-dsh-desktop="true"], [data-windows-titlebar], [data-platform="darwin"]) body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome) :is([class*="_centerCol"], [class*="_detailsCol"], [class*="_rightbarCol"], [data-rightbar-col]) {
   padding-top: var(--ex-chrome-nav);
   box-sizing: border-box;
 }
@@ -184,34 +220,52 @@ html:is([data-windows-titlebar], [data-platform="darwin"]) body[data-dsh-exhenta
   padding-top: var(--ex-chrome-nav);
   box-sizing: border-box;
 }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-view="session"][data-dsh-exhentai-composer="skin"]:has(.dsh-ex-composer) {
-  padding-bottom: calc(var(--ex-chrome-foot) + var(--ex-chrome-compose));
-}
 
-/* Hide native / Desktop sidebar on overlay pages (Front Page, Settings, …)
-   and when Chat/Trajectory sidebar is off. Keep nodes for click adapters.
-   opacity:0 is applied only when no modal is open — a child cannot override a
-   parent's opacity, and Host Settings renders inside this column. */
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) :is([class*="_sidebarCol"], .dshDesktopSidebarSurface, [class*="dshDesktopSidebar"], [class*="SidebarSurface"]) {
+/* ==== Native sidebar visibility + full-width gallery ====
+   Two independent decisions:
+   1. Gallery / Settings (view != session): the gallery is full width. Hide the
+      left sidebar, the right sidebar and the old details column; collapse the
+      frame to a single centred column; hide the narrow-screen drawer mask and
+      opener so an invisible drawer cannot leave a blank mask over the gallery.
+   2. Session + explicit sidebar=off: hide ONLY the left sidebar. The native
+      right sidebar (its column and its track) is untouched; the centre column
+      spans the first two tracks so the hidden left track leaves no gutter,
+      while the third (right sidebar) track keeps the host's inline width.
+   The nodes are collapsed with width 0 instead of display:none so the host's
+   own adapters and dialogs keep working; opacity is not used so a dialog
+   mounted inside the column can restore itself without inheriting a fade. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):not([data-dsh-exhentai-view="session"]) :is([class*="_sidebarCol"], [class*="_rightbarCol"], [data-rightbar-col], [class*="_detailsCol"], .dshDesktopSidebarSurface, [class*="dshDesktopSidebar"], [class*="SidebarSurface"]) {
   width: 0 !important;
   min-width: 0 !important;
   max-width: 0 !important;
   overflow: hidden !important;
-  opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
   border: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
-  visibility: hidden !important;
   flex: 0 0 0 !important;
 }
-html[data-dsh-desktop="true"] body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) :is(.dshDesktopSidebarSurface, [class*="dshDesktopSidebar"], [class*="SidebarSurface"]) {
+html[data-dsh-desktop="true"] body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):not([data-dsh-exhentai-view="session"]) :is(.dshDesktopSidebarSurface, [class*="dshDesktopSidebar"], [class*="SidebarSurface"]) {
   display: none !important;
 }
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]):has([class*="_sidebarCol"] [role="dialog"]) [class*="_sidebarCol"] {
-  opacity: 1 !important;
+/* The narrow drawer mask/opener belong to the left sidebar; when that sidebar
+   is hidden by the skin, neither the mask nor the opener may remain. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) :where([data-sidebar-mask], [data-sidebar-opener]) {
+  display: none !important;
+  pointer-events: none !important;
 }
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) [class*="_sidebarCol"] [role="dialog"] {
+/* Host settings / dialogs rendered inside the hidden left column (older hosts):
+   pull the dialog out of the collapsed column instead of hiding it with the
+   sidebar. The narrow-screen sidebar drawer is itself role="dialog"
+   (data-shortcut-modal="sidebar" on DSH 0.3); it must stay hidden with the
+   column, never lifted to the centre as a host dialog. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]):has([class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"])) [class*="_sidebarCol"] {
+  overflow: visible !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]) {
   position: fixed !important;
   left: 50% !important;
   top: 50% !important;
@@ -226,87 +280,279 @@ body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhe
   z-index: 800 !important;
   overflow: auto !important;
 }
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]):has([class*="_sidebarCol"] [role="dialog"]) .dsh-ex-composer {
-  visibility: hidden;
-  pointer-events: none;
-}
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) :is([class$="_frame"], [class*="dshDesktopFrame"], [class*="DesktopFrame"]) {
+/* Gallery / Settings: one full-width column. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):not([data-dsh-exhentai-view="session"]) :is([class$="_frame"], [class*="dshDesktopFrame"], [class*="DesktopFrame"]) {
   grid-template-columns: 0px minmax(0, 1fr) 0px !important;
 }
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) [class$="_handle"] {
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):not([data-dsh-exhentai-view="session"]) [class$="_handle"] {
   display: none !important;
   pointer-events: none !important;
 }
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) [class*="_detailsCol"] {
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: 0 !important;
-  overflow: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  border: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  visibility: hidden !important;
-}
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):is(:not([data-dsh-exhentai-view="session"]), [data-dsh-exhentai-sidebar="off"]) [class*="_centerCol"] {
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome):not([data-dsh-exhentai-view="session"]) [class*="_centerCol"] {
   width: min(var(--ex-session-col), 100%) !important;
   max-width: var(--ex-session-col);
   justify-self: center;
 }
+/* Session + sidebar=off: left column only; right sidebar and its track stay. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome)[data-dsh-exhentai-view="session"][data-dsh-exhentai-sidebar="off"] :is([class*="_sidebarCol"], .dshDesktopSidebarSurface, [class*="dshDesktopSidebar"], [class*="SidebarSurface"]) {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 0 !important;
+}
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome)[data-dsh-exhentai-view="session"][data-dsh-exhentai-sidebar="off"] [class*="_centerCol"] {
+  grid-column: 1 / 3 !important;
+  width: min(var(--ex-session-col), 100%) !important;
+  max-width: var(--ex-session-col);
+  justify-self: center;
+}
+/* A hidden sidebar must not leave draggable resize strips behind. The right
+   sidebar keep its column/controls; only the drag handles are suppressed. */
+body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome)[data-dsh-exhentai-view="session"][data-dsh-exhentai-sidebar="off"] [class$="_handle"]:not([data-side="rightbar"]) {
+  display: none !important;
+  pointer-events: none !important;
+}
 
-/* Host pages (Plugins, Workspaces, Automation tasks, …) replace the
-   conversation surface instead of mounting one. Keep the gallery nav and the
-   shell treatment, but hide the session-only composer dock and status footer so
-   they cannot paint over native content, and drop the body padding that
-   reserved space for them. */
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-composer,
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-dp {
+/* Host pages (Plugins, Workspaces, Automation tasks, …) replace the session
+   surface inside the main panel. The top nav stays so the user can return; the
+   footer (and its reserved band) is session-only, and the gallery pane is
+   never painted over host content. Native pages reserve their own top inset
+   (e.g. Plugins: 32px), which lines up with the fixed nav band. */
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-dp,
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"] .dsh-ex-index {
   display: none !important;
 }
 body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"]:has(.dsh-ex-chrome) {
   padding-bottom: 0 !important;
 }
-
-/* Hide native composer dock when the skin composer is active. Without
-   shell.overlay there is no skin dock — leave the native composer visible. */
-body[data-dsh-exhentai-active="true"]:has(.dsh-ex-chrome)[data-dsh-exhentai-composer="skin"] [class*="_composerSeat"] {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  clip-path: inset(50%) !important;
-  border: 0 !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  visibility: hidden !important;
+html:is([data-dsh-desktop="true"], [data-windows-titlebar], [data-platform="darwin"]) body[data-dsh-exhentai-active="true"][data-dsh-exhentai-native-page="true"]:has(.dsh-ex-chrome) :is([class*="_centerCol"], [class*="_detailsCol"], [class*="_rightbarCol"], [data-rightbar-col]) {
+  padding-top: 0;
 }
 body[data-dsh-exhentai-active="true"] [class$="_frame"] {
   transition: none;
   background: var(--ex-bg-base) !important;
 }
 
-/* Brand / wordmark: light "deepseek" + dark "HARNESS" on a light pill. */
-body[data-dsh-exhentai-active="true"] [class*="_sidebar"],
-body[data-dsh-exhentai-active="true"] [class*="_rail"],
-body[data-dsh-exhentai-active="true"] [class*="_brand"] {
+/* ==== Native left sidebar ==================================================
+   The sidebar is shown by default (session view) and wears the ExHentai panel
+   language: square rows, table-head section bands, zebra sessions, a clear
+   selected row with a left accent, and the 2px gray control chrome on the
+   primary "new session" action. Only hooks that exist on the native sidebar
+   are used: [data-row-key="session:*"/"workspace:*"] plus the stable class
+   names of the row/button modules (_sessionRow/_projectRow/_newSession/
+   _panelRow/_iconButton) as fallbacks for older hosts. */
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]) {
+  border-radius: 0;
+  border-top: 1px solid var(--ex-border-cell);
+  border-bottom: 1px solid var(--ex-border-cell);
+  color: var(--ex-text);
+  font-size: 13px;
+  box-shadow: none;
+  transition: none;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):nth-child(odd) {
+  background: var(--ex-bg-zebra-odd);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):nth-child(even) {
+  background: var(--ex-bg-zebra-even);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):hover {
+  background: var(--ex-bg-table-head);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):focus-visible {
+  outline: 1px solid var(--ex-border-input-active);
+  outline-offset: -2px;
+  background: var(--ex-bg-input-hover);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):is([class*="_selected"], [aria-selected="true"], [aria-current="true"]) {
+  background: var(--ex-bg-panel);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 var(--ex-border-input);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):is([class*="_selected"], [aria-selected="true"], [aria-current="true"]):hover {
+  background: #575b62;
+  color: #ffffff;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [class*="_sessionRow"]):is([class*="_selected"], [aria-selected="true"], [aria-current="true"]) :is([class*="_title"], [class*="_label"]) {
+  font-weight: 700;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="workspace:"], [class*="_projectRow"]) {
+  border-radius: 0;
+  border-top: 1px solid var(--ex-border-cell);
+  border-bottom: 1px solid var(--ex-border-cell);
+  background: var(--ex-bg-table-head);
+  color: var(--ex-text);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="workspace:"], [class*="_projectRow"]):hover {
+  background: var(--ex-bg-panel);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="workspace:"], [class*="_projectRow"]):focus-visible {
+  outline: 1px solid var(--ex-border-input-active);
+  outline-offset: -2px;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="workspace:"], [class*="_projectRow"]):is([class*="_selected"], [aria-selected="true"], [aria-current="true"]) {
+  background: var(--ex-bg-panel);
+  box-shadow: inset 3px 0 0 var(--ex-border-input);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [data-row-key="empty"] {
+  color: var(--ex-text-dim);
+  font-size: 12px;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_newSession"]:where(button) {
+  border: 2px solid var(--ex-border-input);
+  border-radius: 3px;
+  background: var(--ex-bg-input);
+  color: var(--ex-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_newSession"]:where(button):hover {
+  background: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_newSession"]:where(button):focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: 1px;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_panelRow"] {
+  border-radius: 0;
+  color: var(--ex-text-link);
+  font-size: 13px;
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_panelRow"]:hover {
+  background: var(--ex-bg-table-head);
+  color: var(--ex-text-link-hover);
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [class*="_panelRow"]:focus-visible {
+  outline: 1px solid var(--ex-border-input-active);
+  outline-offset: -1px;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :where([class*="_searchButton"], [class*="_iconButton"]) {
+  border-radius: 3px;
+  color: var(--ex-text-dim);
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :where([class*="_searchButton"], [class*="_iconButton"]):hover {
+  background: var(--ex-bg-table-head);
   color: var(--ex-text);
 }
-body[data-dsh-exhentai-active="true"] [class*="_sidebar"] svg rect[fill="currentColor"],
-body[data-dsh-exhentai-active="true"] [class*="_rail"] svg rect[fill="currentColor"],
-body[data-dsh-exhentai-active="true"] [class*="_brand"] svg rect[fill="currentColor"] {
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :where([class*="_searchButton"], [class*="_iconButton"]):focus-visible,
+body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] [data-sidebar-toggle]:focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: 1px;
+}
+/* Brand: light ink on the charcoal panel; the HARNESS pill keeps dark ink. */
+body[data-dsh-exhentai-active="true"] :is([data-slot="sidebar"], [class*="_sidebarCol"]) [class*="_brand"] {
+  color: var(--ex-text);
+}
+body[data-dsh-exhentai-active="true"] :is([data-slot="sidebar"], [class*="_sidebarCol"]) [class*="_brand"] svg rect[fill="currentColor"] {
   fill: #f1f1f1 !important;
 }
-body[data-dsh-exhentai-active="true"] [class*="_sidebar"] svg path[fill*="label-primary-inverted"],
-body[data-dsh-exhentai-active="true"] [class*="_rail"] svg path[fill*="label-primary-inverted"],
-body[data-dsh-exhentai-active="true"] [class*="_brand"] svg path[fill*="label-primary-inverted"] {
+body[data-dsh-exhentai-active="true"] :is([data-slot="sidebar"], [class*="_sidebarCol"]) [class*="_brand"] svg path[fill*="label-primary-inverted"] {
   fill: #34353b !important;
 }
 
-/* Conversation header becomes a compact gallery title strip. */
+/* ==== Native composer: the only input, skinned as an ExHentai control ====
+   Stable hooks exist on DSH 0.2.x and 0.3.x: [data-composer-seat/card/input/
+   dock/placeholder]. The card is the 2px gray frame; the Lexical editor inside
+   stays borderless and transparent so the two never draw a double frame. Menus
+   anchored inside the card must not be clipped, so the card never hides
+   overflow. Older hosts without the data hooks fall back to _composerSeat/
+   _card class fragments. */
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) {
+  text-align: left;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-card], [class*="_card"]) {
+  background: var(--ex-bg-input);
+  border: 2px solid var(--ex-border-input);
+  border-radius: 3px;
+  box-shadow: none;
+  transition: none;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-card], [class*="_card"]):hover {
+  background: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-card], [class*="_card"]):focus-within {
+  background: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-card], [class*="_card"])::after {
+  content: none;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-input], textarea, [contenteditable="true"]) {
+  color: var(--ex-text);
+  -webkit-text-fill-color: var(--ex-text);
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  outline: none;
+  caret-color: var(--ex-text);
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :is([data-composer-input], textarea)::selection {
+  background: var(--ex-border-input);
+  color: #1a1a1a;
+}
+body[data-dsh-exhentai-active="true"] [data-composer-placeholder] {
+  color: #8a8a8a;
+}
+/* Square 2px-gray action buttons: attach (+) and send/stop. */
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_add"], button[class*="_primary"]) {
+  box-sizing: border-box;
+  border: 2px solid var(--ex-border-input);
+  border-radius: 3px;
+  background: var(--ex-bg-input);
+  color: var(--ex-text);
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_add"], button[class*="_primary"]):hover:not(:disabled) {
+  background: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_add"], button[class*="_primary"]):focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: 1px;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_add"], button[class*="_primary"]):disabled {
+  opacity: 0.55;
+}
+/* Mode / model / permission / workspace triggers read as bold ExHentai selects. */
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_trigger"], button[class*="_seat"], button[class*="_workspace"], select) {
+  box-sizing: border-box;
+  border: 2px solid var(--ex-border-input);
+  border-radius: 3px;
+  background-color: var(--ex-bg-input);
+  color: var(--ex-text);
+  font-weight: 700;
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_trigger"], button[class*="_seat"], button[class*="_workspace"], select):hover:not(:disabled),
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_trigger"], button[class*="_seat"], button[class*="_workspace"], select)[aria-expanded="true"] {
+  background-color: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] :is([data-composer-seat], [class*="_composerSeat"]) :where(button[class*="_trigger"], button[class*="_seat"], button[class*="_workspace"], select):focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: 1px;
+}
+body[data-dsh-exhentai-active="true"] [data-composer-dock] {
+  color: var(--ex-text-dim);
+}
+
+/* ==== Native header: compact gallery title strip ==== */
 body[data-dsh-exhentai-active="true"] [class$="_header"]:has([class$="_titleRow"]) {
   background: var(--ex-bg-panel);
   border-bottom: 1px solid var(--ex-border-box);
@@ -347,48 +593,44 @@ body[data-dsh-exhentai-active="true"] [class$="_bubble"][class*="_assistant"] {
   border-color: var(--ex-border-box);
 }
 
-/* ==== Session / project rows (CSS fallback when overlay is absent) ==== */
-body[data-dsh-exhentai-active="true"] [class*="_sessionRow"],
-body[data-dsh-exhentai-active="true"] [class*="_projectRow"] {
-  border-radius: 0;
-  border-top: 1px solid var(--ex-border-cell);
-  border-bottom: 1px solid var(--ex-border-cell);
+/* ==== Host Settings dialog: ExHentai stuffbox ====
+   Only the host's own Settings modal is skinned here: DSH 0.3 marks it
+   data-shortcut-modal="settings"; older hosts mount it inside the left sidebar
+   column, so a non-drawer dialog there qualifies too. Third-party plugin
+   dialogs and host onboarding modals keep the host's token-driven look (no
+   forced surface/button colors, no !important overrides); the narrow-screen
+   sidebar drawer is itself role="dialog" (data-shortcut-modal="sidebar") and is
+   navigation, not a modal. */
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"])) {
+  background: var(--ex-bg-panel) !important;
+  border: 1px solid var(--ex-border-box) !important;
+  border-radius: 0 !important;
+  text-align: left;
+  font-size: 10pt;
 }
-body[data-dsh-exhentai-active="true"] [class*="_sessionRow"]:nth-child(odd),
-body[data-dsh-exhentai-active="true"] [class*="_projectRow"]:nth-child(odd) { background: var(--ex-bg-zebra-odd); }
-body[data-dsh-exhentai-active="true"] [class*="_sessionRow"]:nth-child(even),
-body[data-dsh-exhentai-active="true"] [class*="_projectRow"]:nth-child(even) { background: var(--ex-bg-zebra-even); }
-body[data-dsh-exhentai-active="true"] [class*="_sessionRow"]:hover,
-body[data-dsh-exhentai-active="true"] [class*="_projectRow"]:hover { background: var(--ex-bg-table-head); }
-body[data-dsh-exhentai-active="true"] [class*="_sessionRow"][class*="_selected"],
-body[data-dsh-exhentai-active="true"] [class*="_projectRow"][class*="_selected"] {
-  background: var(--ex-bg-panel);
-  color: var(--ex-text);
-}
-body[data-dsh-exhentai-active="true"] [class*="_sectionLabel"] {
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"])) h2 {
+  font-size: 10pt;
   font-weight: 700;
-  font-size: 11px;
-  color: var(--ex-text-dim);
-  background: var(--ex-bg-table-head);
-  padding: 3px 4px;
+  margin: 1px 1px 0;
+  padding: 4px 1px 0;
+  text-align: left;
 }
-
-/* ==== Native primary buttons keep the 2px gray control look ==== */
-body[data-dsh-exhentai-active="true"] [class$="_primary"] {
-  background: var(--ex-bg-input);
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"])) button[class*="_primary"] {
   border: 2px solid var(--ex-border-input);
   border-radius: 3px;
+  background: var(--ex-bg-input);
   color: var(--ex-text);
   box-shadow: none;
-  min-height: 26px;
 }
-body[data-dsh-exhentai-active="true"] [class$="_primary"]:hover { background: var(--ex-bg-input-hover); }
-
-/* Host setup dialogs dim disabled buttons so aggressively that the action
-   label becomes unreadable on the dark gallery palette. Keep the disabled
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"])) button[class*="_primary"]:hover:not(:disabled) {
+  background: var(--ex-bg-input-hover);
+  border-color: var(--ex-border-input-hover);
+}
+/* Host Settings dims disabled buttons so aggressively that the action label
+   becomes unreadable on the dark gallery palette. Keep the disabled
    state (and therefore its interaction semantics), but retain enough
    contrast to explain what the action will do once the key is entered. */
-body[data-dsh-exhentai-active="true"] [role="dialog"]
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]))
   :is(button:disabled, [role="button"][aria-disabled="true"], input:disabled) {
   opacity: 1;
   color: #c8c8c8 !important;
@@ -398,15 +640,15 @@ body[data-dsh-exhentai-active="true"] [role="dialog"]
   box-shadow: none;
   cursor: default;
 }
-body[data-dsh-exhentai-active="true"] [role="dialog"]
+body[data-dsh-exhentai-active="true"] :is([data-shortcut-modal="settings"], [class*="_sidebarCol"] [role="dialog"]:not([data-shortcut-modal="sidebar"]))
   :is(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), input:not(:disabled)) {
   color: var(--ex-text) !important;
   -webkit-text-fill-color: var(--ex-text) !important;
 }
 
 /* ==== Tooltip: yellow bubble with dark ink ==== */
-body[data-dsh-exhentai-active="true"] [class*="_bubble_"],
-body[data-dsh-exhentai-active="true"] [role="tooltip"] {
+body[data-dsh-exhentai-active="true"] [role="tooltip"],
+body[data-dsh-exhentai-active="true"] [class*="_bubble_"] {
   background: var(--dsw-alias-tooltip-bg) !important;
   color: var(--dsw-tooltip-ink, #1f1f1f) !important;
   border: 1px solid #b5a642 !important;
@@ -414,73 +656,23 @@ body[data-dsh-exhentai-active="true"] [role="tooltip"] {
   box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.4) !important;
 }
 
-/* ==== Details column: compact metadata table ==== */
-body[data-dsh-exhentai-active="true"] [class*="_details"],
-body[data-dsh-exhentai-active="true"] [class*="_inspector"] {
+/* ==== Details column (older shells): compact metadata table ==== */
+body[data-dsh-exhentai-active="true"] [class*="_detailsCol"] {
   background: var(--ex-bg-panel);
   border-left: 1px solid var(--ex-border-box);
   font-size: 8pt;
   text-align: left;
 }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-view="session"] [class*="_details"] table,
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-view="session"] [class*="_inspector"] table {
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-view="session"] [class*="_detailsCol"] table {
   width: 100%;
   font-size: 9pt;
 }
 
-/* ==== Settings: stuffbox + stacked option groups ==== */
-body[data-dsh-exhentai-active="true"] [class*="_settings"],
-body[data-dsh-exhentai-active="true"] [class*="_dialog"],
-body[data-dsh-exhentai-active="true"] [role="dialog"] {
-  background: var(--ex-bg-panel) !important;
-  border: 1px solid var(--ex-border-box) !important;
-  border-radius: 0 !important;
-  text-align: left;
-  font-size: 10pt;
-}
-body[data-dsh-exhentai-active="true"] [role="dialog"]:not(.dsh-ex-modal) {
-  z-index: 500;
-}
-/* Host Settings overlay is z-index 1000; keep language / preset menus above it. */
-body[data-dsh-exhentai-active="true"] :where([role="listbox"], [role="menu"], [class*="_portal"]):not(.dsh-ex-modal) {
-  z-index: 2100;
-}
-body[data-dsh-exhentai-active="true"] [role="dialog"] h2,
-body[data-dsh-exhentai-active="true"] [class*="_settings"] h2,
-body[data-dsh-exhentai-active="true"] [class*="_sectionTitle"] {
-  font-size: 10pt;
-  font-weight: 700;
-  margin: 1px 1px 0;
-  padding: 4px 1px 0;
-  text-align: left;
-}
-
-/* ==== Category chips on native tags ==== */
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]) {
-  border-radius: 5px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.3);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  border: 0;
-  color: var(--ex-text);
-}
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+1) { background: var(--ex-ct2); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+2) { background: var(--ex-ct3); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+3) { background: var(--ex-ct4); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+4) { background: var(--ex-ct5); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+5) { background: var(--ex-cta); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+6) { background: var(--ex-ct9); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+7) { background: var(--ex-ct6); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+8) { background: var(--ex-ct7); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+9) { background: var(--ex-ct8); }
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="on"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]):nth-child(10n+10) { background: var(--ex-ct1); }
-
-body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="off"] :where([class*="_tag"], [class*="_chip"], [class*="_badge"]) {
-  background: var(--ex-bg-panel);
-  border: 1px solid var(--ex-border-input);
-  color: var(--ex-text);
-}
+/* ==== Category chips on native tags ====
+   The user-facing "colored category chips" switch is applied to the gallery's
+   own category pills (.dsh-ex-cs) below; native/third-party tag/chip/badge
+   nodes are left alone so plugin UI and composer reference chips are not
+   recolored by nth-child. */
 
 /* ==== Right sidebar (dockkit): 开始 / guide index, tab strip, panes ====
    Hooked on DSH's semantic contract attributes (data-sidebar-right-*,
@@ -507,10 +699,10 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-ri
   text-align: left;
   text-rendering: optimizeLegibility;
 }
-/* Dockkit's outer shell inherits the host's 16px root size and its buttons
-   keep the browser control font unless explicitly reset. Keep every sidebar
-   surface on the same compact skin scale; semantic sub-elements below can
-   still use their smaller metadata sizes. */
+/* Dockkit's outer shell inherits the host's root size and its buttons keep the
+   browser control font unless explicitly reset. Keep every sidebar surface on
+   the same compact skin scale; semantic sub-elements below can still use their
+   smaller metadata sizes. */
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-right-open]
   :where(button, [role="button"], input, select, textarea) {
   box-sizing: border-box;
@@ -527,10 +719,9 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-ri
   background: var(--ex-bg-base);
   border-radius: 0;
 }
-/* The native right sidebar is opt-in (skin setting, off by default), so its only
-   DSH-shipped entry point is hidden: the empty guide panel never appears on its
-   own. The composer's 工作区文件 / 新建终端 chips still open a pane on demand.
-   The opener carries no data hook, hence the localised aria-label match. */
+/* The native right sidebar opener is hidden when the user turns the right
+   sidebar off. The opener carries no data hook, hence the localised aria-label
+   match. The explicit preference is still written by the settings pane. */
 body[data-dsh-exhentai-active="true"][data-dsh-exhentai-right-sidebar="off"] :is([aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]) {
   display: none !important;
 }
@@ -588,6 +779,10 @@ body[data-dsh-exhentai-active="true"] :where([data-sidebar-right-guide] [class*=
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry]:hover {
   background: var(--ex-bg-table-head);
 }
+body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry]:focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: -2px;
+}
 /* The terminal entry is a design-system button + menu inside a wrapper, not the
    guide's own capsule, so the row chrome lives on the wrapper and the inner
    button is flattened and stretched to match the files row height. */
@@ -643,7 +838,7 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry="terminal"
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry="terminal"] [class*="_description"] {
   font-size: 11px;
   line-height: 15.4px;
-  color: var(--ex-text-muted);
+  color: var(--ex-text-dim);
 }
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry="terminal"] > :last-child {
   flex: 0 0 44px;
@@ -666,7 +861,7 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide] [class*="_entry
 }
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide] [class*="_entryDescription"] {
   font-size: 11px;
-  color: var(--ex-text-muted);
+  color: var(--ex-text-dim);
 }
 
 /* Tab strip: square tabs instead of the stock 12px pill. dockkit exposes no
@@ -693,6 +888,10 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-ri
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-tab]:hover {
   background: var(--ex-bg-input-hover);
   color: var(--ex-text);
+}
+body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-tab]:focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: -2px;
 }
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-tab][class*="_tabActive"] {
   background: var(--ex-bg-panel);
@@ -731,6 +930,10 @@ body[data-dsh-exhentai-active="true"] [data-sidebar-right-mode]:hover,
 body[data-dsh-exhentai-active="true"] [data-sidebar-right-toggle]:hover {
   background: var(--ex-bg-input-hover);
   border-color: var(--ex-border-input-hover);
+}
+body[data-dsh-exhentai-active="true"] [data-sidebar-right-toggle]:focus-visible {
+  outline: 2px solid var(--ex-border-input-active);
+  outline-offset: 1px;
 }
 
 /* Files pane: metadata band plus zebra table rows. */
@@ -846,6 +1049,7 @@ html[data-dsh-desktop-platform="darwin"][data-dsh-exhentai-window="advanced"] .d
    through the .dsh-ex-chrome button/a rule, and on macOS the blank runs of the
    bar itself become the drag surface. */
 .dsh-ex-nb {
+  box-sizing: border-box;
   pointer-events: auto;
   position: absolute;
   top: 0;
@@ -908,18 +1112,77 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-nb button[aria-current="page"] {
   border: 0;
 }
 .dsh-ex-nb button[aria-current="page"] { text-decoration: underline; }
+body[data-dsh-exhentai-active="true"] .dsh-ex-nb button:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
+/* "Back to session": a boxed return control inside the nav. The nav's other
+   items stay plain links; this one is an ExHentai 2px-gray button so leaving
+   the gallery is unmistakable. Hidden by the host when no session is current. */
+body[data-dsh-exhentai-active="true"] .dsh-ex-nb button.dsh-ex-current-session {
+  min-height: 21px;
+  line-height: 17px;
+  padding: 0 8px;
+  margin: 0 0 0 6px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 2px solid var(--ex-border-input, #8d8d8d);
+  border-radius: 3px;
+  background: var(--ex-bg-input, #34353b);
+  color: var(--ex-text, #f1f1f1);
+  box-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-nb button.dsh-ex-current-session::before {
+  content: none;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-nb button.dsh-ex-current-session:hover {
+  background: var(--ex-bg-input-hover, #43464e);
+  border-color: var(--ex-border-input-hover, #aeaeae);
+  color: #ffffff;
+}
 
 .dsh-ex-index,
-.dsh-ex-session-chrome,
-.dsh-ex-composer,
-.dsh-ex-dp { pointer-events: auto; }
+.dsh-ex-nb,
+.dsh-ex-dp,
+.dsh-ex-notice { pointer-events: auto; }
+
+/* Transient error notice under the nav (role=alert). It floats above the
+   gallery box but stays a small, dismiss-free strip; the host hides it after
+   ~8s. z-index keeps it over the overlay pane, not over native modals/menus. */
+.dsh-ex-notice {
+  position: absolute;
+  top: calc(var(--ex-chrome-nav, 32px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  box-sizing: border-box;
+  max-width: min(680px, calc(100vw - 16px));
+  padding: 4px 10px;
+  border: 2px solid var(--ex-border-input, #8d8d8d);
+  border-radius: 3px;
+  background: var(--ex-bg-panel, #4f535b);
+  color: var(--ex-text, #f1f1f1);
+  font-size: 10pt;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dsh-ex-notice.dsh-ex-error {
+  border-color: var(--ex-error, #ff3333);
+  color: #ffd6d6;
+}
 
 .dsh-ex-index {
   position: absolute;
   top: var(--ex-chrome-nav, 32px);
   left: 0;
   right: 0;
-  bottom: 42px;
+  bottom: var(--ex-chrome-foot, 42px);
   overflow: auto;
   background: var(--ex-bg-base, #34353b);
   z-index: 2;
@@ -941,6 +1204,7 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-nb button[aria-current="page"] {
   margin: 2px auto;
   text-align: center;
   padding-bottom: 6px;
+  overflow-wrap: anywhere;
 }
 .dsh-ex-ih a { font-weight: 700; }
 .dsh-ex-idi {
@@ -988,6 +1252,10 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-cs {
 .dsh-ex-cs:hover { opacity: 0.8; background-image: none; }
 .dsh-ex-cs[data-off] { opacity: 0.2; }
 .dsh-ex-cs[data-off]:hover { opacity: 0.6; }
+.dsh-ex-cs:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 body[data-dsh-exhentai-active="true"] button.dsh-ex-ct1,
 .dsh-ex-ct1 { background: var(--ex-ct1, #777); }
 body[data-dsh-exhentai-active="true"] button.dsh-ex-ct2,
@@ -1008,6 +1276,14 @@ body[data-dsh-exhentai-active="true"] button.dsh-ex-ct9,
 .dsh-ex-ct9 { background: var(--ex-ct9, #5fa9cf); }
 body[data-dsh-exhentai-active="true"] button.dsh-ex-cta,
 .dsh-ex-cta { background: var(--ex-cta, #ab9f60); }
+/* "Colored category chips" switch: off turns the category pills neutral so the
+   gallery reads uniformly gray; on keeps the reference .ct* colors. */
+body[data-dsh-exhentai-active="true"][data-dsh-exhentai-chips="off"] :is(.dsh-ex-chrome) button.dsh-ex-cs {
+  background: var(--ex-bg-panel);
+  color: var(--ex-text);
+  border: 1px solid var(--ex-border-input);
+  text-shadow: none;
+}
 
 .dsh-ex-search-row { padding: 2px 0; }
 .dsh-ex-search-row input[type="text"],
@@ -1022,30 +1298,80 @@ body[data-dsh-exhentai-active="true"] button.dsh-ex-cta,
   background: var(--ex-bg-input, #34353b);
   vertical-align: top;
 }
-.dsh-ex-search-row textarea {
-  min-height: 57px;
-  resize: vertical;
-  font: inherit;
+.dsh-ex-search-row input[type="text"]:hover,
+.dsh-ex-search-row input[type="text"]:focus {
+  background: var(--ex-bg-input-hover, #43464e);
 }
 .dsh-ex-search-row input[type="button"] { vertical-align: top; margin-top: 3px; }
-.dsh-ex-links { padding: 5px 0; font-size: 10pt; line-height: 1.7; }
-body[data-dsh-exhentai-active="true"] .dsh-ex-links button {
-  background: none;
-  border: 0;
-  color: var(--ex-text-link, #ddd);
-  min-height: auto;
-  padding: 0 4px;
+
+/* Workspace filter row in the gallery box (All workspaces + one button per
+   workspace). Selected buttons invert to light-on-charcoal; focus is a light
+   outline so keyboard use is visible against the panel. */
+.dsh-ex-workspaces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3px 4px;
+  max-width: 100%;
+  margin: 0 auto 4px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--ex-border-cell, rgba(111, 111, 111, 0.3));
+  text-align: center;
+}
+[data-dsh-exhentai-workspace-empty] {
+  padding: 2px 4px;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 22px;
+  line-height: 16px;
   margin: 0;
-  text-decoration: none;
+  padding: 1px 8px;
+  border: 2px solid var(--ex-border-input, #8d8d8d);
+  border-radius: 3px;
+  background: var(--ex-bg-input, #34353b);
+  color: var(--ex-text-link, #dddddd);
+  font-family: inherit;
+  font-size: 9pt;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   box-shadow: none;
 }
-body[data-dsh-exhentai-active="true"] .dsh-ex-links button:hover { color: #eee; background: none; border: 0; }
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace:hover {
+  background: var(--ex-bg-input-hover, #43464e);
+  border-color: var(--ex-border-input-hover, #aeaeae);
+  color: #eeeeee;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace[aria-pressed="true"],
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace[data-active="true"] {
+  background: var(--ex-text, #f1f1f1);
+  border-color: var(--ex-text, #f1f1f1);
+  color: var(--ex-bg-base, #34353b);
+  text-shadow: none;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace[aria-pressed="true"]:hover,
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace[data-active="true"]:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1a1a1a;
+}
+body[data-dsh-exhentai-active="true"] .dsh-ex-workspace:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 
 .dsh-ex-range {
   margin: 5px auto;
   padding: 2px;
   width: min(720px, 100%);
   height: 15px;
+  box-sizing: content-box;
   display: flex;
   flex-direction: row;
   justify-content: space-evenly;
@@ -1068,6 +1394,10 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-range button {
   background: radial-gradient(rgba(221, 221, 221, 0.95), rgba(221, 221, 221, 0.63));
 }
 .dsh-ex-range button:hover { background: #eee; }
+.dsh-ex-range button:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 
 .dsh-ex-found { text-align: center; font-size: 10pt; padding: 3px 0 1px; }
 .dsh-ex-found p { padding: 1px; margin: 0; }
@@ -1096,7 +1426,11 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-searchnav button.dsh-ex-text {
   padding: 0;
   box-shadow: none;
 }
-body[data-dsh-exhentai-active="true"] .dsh-ex-searchnav button.dsh-ex-text:disabled { color: var(--ex-text-muted, #777); }
+body[data-dsh-exhentai-active="true"] .dsh-ex-searchnav button.dsh-ex-text:disabled { color: var(--ex-text-muted, #8f8f8f); }
+body[data-dsh-exhentai-active="true"] .dsh-ex-searchnav button.dsh-ex-text:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 .dsh-ex-searchnav select { width: 125px; }
 
 .dsh-ex-itg {
@@ -1123,8 +1457,27 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-searchnav button.dsh-ex-text:disab
   border-top: 1px solid var(--ex-border-cell, rgba(111, 111, 111, 0.3));
   border-bottom: 1px solid var(--ex-border-cell, rgba(111, 111, 111, 0.3));
 }
-.dsh-ex-itg tr[aria-selected="true"] { outline: 1px solid var(--ex-border-input, #8d8d8d); }
+/* Row hover and the "current session" row. An outline on <tr> is clipped by
+   border-collapse in Chromium, so the selected state paints the cells: panel
+   fill + a solid 3px light bar on the first cell + bold white title. */
 .dsh-ex-itg tr { cursor: pointer; }
+.dsh-ex-itg tr:hover > td { background: var(--ex-bg-table-head, #40454b); }
+.dsh-ex-itg tr[aria-selected="true"] > td {
+  background: var(--ex-bg-panel, #4f535b);
+  border-top-color: var(--ex-border-input, #8d8d8d);
+  border-bottom-color: var(--ex-border-input, #8d8d8d);
+}
+.dsh-ex-itg tr[aria-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ex-text, #f1f1f1);
+}
+.dsh-ex-itg tr[aria-selected="true"]:hover > td { background: #575b62; }
+.dsh-ex-itg tr[aria-selected="true"] .dsh-ex-glink {
+  color: #ffffff;
+  font-weight: 700;
+}
+.dsh-ex-itg tr[aria-selected="true"] .dsh-ex-gt {
+  background: var(--ex-bg-table-head);
+}
 .dsh-ex-catcell { width: 110px; }
 .dsh-ex-posted { width: 125px; white-space: nowrap; }
 .dsh-ex-uploader { width: 120px; text-align: center; }
@@ -1147,8 +1500,12 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   background: none;
   border: 0;
 }
-.dsh-ex-dim { color: var(--ex-text-dim, #8f8f8f); font-size: 9pt; }
-.dsh-ex-error { color: var(--ex-error, #ff3333); font-size: 9pt; }
+body[data-dsh-exhentai-active="true"] .dsh-ex-action:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
+.dsh-ex-dim { color: var(--ex-text-dim, #b8b8b8); font-size: 9pt; }
+.dsh-ex-error { color: var(--ex-warn, #fb7878); font-size: 9pt; }
 .dsh-ex-modal {
   position: fixed;
   inset: 0;
@@ -1164,14 +1521,15 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   background: var(--ex-bg-panel, #4f535b);
   border: 2px solid var(--ex-border-input, #8d8d8d);
   color: var(--ex-text, #f1f1f1);
+  text-align: left;
 }
-.dsh-ex-modal-box input[type="text"] { width: 100%; margin: 6px 0; }
+.dsh-ex-modal-box input[type="text"] { width: 100%; margin: 6px 0; box-sizing: border-box; }
 .dsh-ex-modal-actions { text-align: right; margin: 8px 0 0; }
 .dsh-ex-glink {
   margin: 0 0 0 3px;
   font-size: 12pt;
   line-height: 20px;
-  min-width: 200px;
+  min-width: 0;
   overflow: hidden;
   color: var(--ex-text-link, #ddd);
 }
@@ -1210,6 +1568,15 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
 }
 .dsh-ex-thumb:nth-child(odd) { background: var(--ex-bg-zebra-odd, #363940); }
 .dsh-ex-thumb:nth-child(even) { background: var(--ex-bg-zebra-even, #3c414b); }
+.dsh-ex-thumb:hover { background: var(--ex-bg-table-head, #40454b); }
+.dsh-ex-thumb[aria-selected="true"] {
+  background: var(--ex-bg-panel, #4f535b);
+  box-shadow: inset 0 0 0 2px var(--ex-border-input, #8d8d8d);
+}
+.dsh-ex-thumb:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: -2px;
+}
 .dsh-ex-thumb-art {
   height: 96px;
   margin: 3px auto 0;
@@ -1231,25 +1598,7 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
 .dsh-ex-minimal .dsh-ex-glink { font-size: 10pt; line-height: 18px; }
 .dsh-ex-hide-wide { display: table-cell; }
 
-.dsh-ex-adv,
-.dsh-ex-files {
-  width: min(720px, 100%);
-  margin: 0 auto 8px;
-  padding: 8px 10px;
-  border: 2px ridge var(--ex-border-ridge, #3c3c3c);
-  text-align: left;
-  font-size: 9pt;
-  box-sizing: border-box;
-}
-.dsh-ex-files input[type="file"] {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  color: var(--ex-text, #f1f1f1);
-  cursor: pointer;
-}
-.dsh-ex-adv { max-height: 240px; overflow: auto; }
-.dsh-ex-adv p { margin: 0 0 6px; padding: 3px 1px; }
+/* Settings: stuffbox + stacked option groups */
 .dsh-ex-lr,
 .dsh-ex-lc {
   display: block;
@@ -1309,55 +1658,26 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   background: var(--ex-bg-input-hover, #43464e);
   border-color: var(--ex-border-input-hover, #aeaeae);
 }
+.dsh-ex-lr > input:focus-visible ~ span,
+.dsh-ex-lc > input:focus-visible ~ span {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 
-/* Session-view composer: searchbox dock over native input */
-.dsh-ex-composer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 42px;
-  z-index: 3;
-  background: var(--ex-bg-base, #34353b);
-  padding: 4px 8px 6px;
-}
-.dsh-ex-gm {
-  background: var(--ex-bg-panel, #4f535b);
-  border: 1px solid var(--ex-border-box, #000);
-  box-sizing: border-box;
-  max-width: var(--ex-session-col, 1200px);
-  margin: 0 auto 6px;
-  padding: 6px 10px 8px;
-  text-align: left;
-}
-.dsh-ex-gn { font-size: 12pt; font-weight: 700; margin: 3px 8px 2px; text-align: center; }
-.dsh-ex-gj {
-  font-size: 10pt;
-  color: #b8b8b8;
-  border-bottom: 1px solid var(--ex-border-box, #000);
-  margin: 0 8px 6px;
-  padding-bottom: 4px;
-  text-align: center;
-}
-.dsh-ex-gmeta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  font-size: 9pt;
-  justify-content: center;
-  color: var(--ex-text-dim, #8f8f8f);
-}
-.dsh-ex-gmeta b { margin-right: 4px; }
-.dsh-ex-gsep { color: var(--ex-text-muted, #777); }
-.dsh-ex-up { color: var(--ex-up, #00e639); }
-.dsh-ex-dn { color: var(--ex-error, #ff3333); }
-
+/* Status footer: 42px band (box-sizing keeps min-height from growing by the
+   padding); the gallery's page padding reserves exactly this height. */
 .dsh-ex-dp {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  min-height: 42px;
-  padding: 4px 12px 6px;
+  box-sizing: border-box;
+  height: var(--ex-chrome-foot, 42px);
+  min-height: var(--ex-chrome-foot, 42px);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--ex-bg-base, #34353b);
   text-align: center;
   font-size: 9pt;
@@ -1372,6 +1692,11 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   padding: 0 4px;
   text-decoration: none;
 }
+.dsh-ex-dp a:hover { color: #eee; }
+.dsh-ex-dp a:focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
 .dsh-ex-status {
   display: flex;
   flex-wrap: wrap;
@@ -1379,103 +1704,16 @@ body[data-dsh-exhentai-active="true"] .dsh-ex-action:hover {
   gap: 4px 16px;
   margin: 0 auto;
   max-width: 1000px;
-  color: var(--ex-text-dim, #8f8f8f);
+  color: var(--ex-text-dim, #b8b8b8);
   letter-spacing: 0.04em;
 }
 .dsh-ex-status span { white-space: nowrap; }
-.dsh-ex-back {
-  margin-left: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ex-text-link, #dddddd);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.dsh-ex-mention { width: min(720px, 100%); }
-.dsh-ex-plugin-list { overflow: visible; }
-.dsh-ex-plugin-row {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.dsh-ex-plugin-row:hover { background: rgba(255, 255, 255, 0.07); }
-.dsh-ex-plugin-title { font-size: 10pt; }
-.dsh-ex-plugin-name { color: var(--ex-text-dim, #8f8f8f); font-size: 8.5pt; }
-.dsh-ex-search-input {
-  width: 100%;
-  margin: 0 0 6px;
-  padding: 3px 6px;
-  border: 1px solid var(--ex-border-box, #6d6d6d);
-  background: var(--ex-bg-input, #3a3d44);
-  color: var(--ex-text, #f1f1f1);
-  font: inherit;
-  box-sizing: border-box;
-}
-.dsh-ex-attach-button {
-  display: inline-block;
-  margin: 2px 0 8px;
-  padding: 3px 8px;
-  border: 1px solid var(--ex-border-box, #6d6d6d);
-  background: var(--ex-bg-input, #3a3d44);
-  cursor: pointer;
-}
-.dsh-ex-attach-button input[type="file"] { display: none; }
-.dsh-ex-attach-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 8px;
-}
-.dsh-ex-attach {
-  width: 74px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: center;
-  font-size: 8pt;
-}
-.dsh-ex-attach img,
-.dsh-ex-attach-art {
-  width: 64px;
-  height: 64px;
-  object-fit: cover;
-  border: 1px solid var(--ex-border-box, #6d6d6d);
-  background: var(--ex-bg-layer, #40454b);
-}
-.dsh-ex-attach-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsh-ex-queue-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--ex-border-l1, rgba(141, 141, 141, 0.2));
-}
-.dsh-ex-queue-text {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 /* Message action strips (read aloud, feedback, copy) keep the skin ink rather
    than the host's default light-theme button colors. */
 body[data-dsh-exhentai-active="true"] [class$="_actions"] button,
 body[data-dsh-exhentai-active="true"] [data-read-aloud] {
-  color: var(--ex-text-dim, #8f8f8f);
+  color: var(--ex-text-dim, #b8b8b8);
 }
 body[data-dsh-exhentai-active="true"] [class$="_actions"] button:hover,
 body[data-dsh-exhentai-active="true"] [data-read-aloud]:hover {
@@ -1485,9 +1723,10 @@ body[data-dsh-exhentai-active="true"] [data-read-aloud]:hover {
 .dsh-ex-empty {
   text-align: center;
   padding: 24px 8px;
-  color: var(--ex-text-dim, #8f8f8f);
+  color: var(--ex-text-dim, #b8b8b8);
 }
 
+/* Settings pane chrome */
 .dsh-ex-stuff {
   background: var(--ex-bg-panel, #4f535b);
   border: 1px solid var(--ex-border-box, #000);
@@ -1522,13 +1761,136 @@ body[data-dsh-exhentai-active="true"] [data-read-aloud]:hover {
   margin-left: 0;
 }
 
-/* ==== Responsive ==== */
+/* Unified focus ring for the skin's own controls. */
+body[data-dsh-exhentai-active="true"] .dsh-ex-chrome :where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ex-border-input-active, #c3c3c3);
+  outline-offset: 2px;
+}
+
+/* ==== Responsive ====
+   The reference site is desktop-first (850/790/1230/990 breakpoints). The
+   gallery keeps its table identity on narrow screens by dropping the Action
+   column and the side padding, not by turning rows into cards. */
 @media screen and (max-width: 800px) {
-  body[data-dsh-exhentai-active="true"] { font-size: 10pt; }
+  .dsh-ex-chrome { font-size: 10pt; }
   .dsh-ex-hide-wide { display: none; }
   .dsh-ex-cs { width: 88px; }
-  .dsh-ex-nb { max-height: none; width: 96vw; }
-  .dsh-ex-searchnav { font-size: 10pt; }
+  body[data-dsh-exhentai-active="true"] .dsh-ex-nb button { padding: 0 8px 0 5px; }
+  .dsh-ex-nb button::before { margin-right: 5px; }
+  .dsh-ex-itg { width: 100%; }
+  .dsh-ex-catcell { width: 88px; }
+  .dsh-ex-posted { width: 96px; font-size: 8pt; }
+  .dsh-ex-glink { font-size: 10pt; line-height: 17px; overflow-wrap: anywhere; }
+  .dsh-ex-searchnav { flex-wrap: wrap; row-gap: 2px; font-size: 10pt; }
+  .dsh-ex-searchnav > div { padding: 0 6px; }
+  .dsh-ex-searchnav > div:first-child,
+  .dsh-ex-searchnav > div:last-child { flex: 0 0 auto; width: auto; font-size: 9pt; }
+  .dsh-ex-searchnav > div:first-child { text-align: left; padding: 0 6px 0 4px; }
+  .dsh-ex-searchnav > div:last-child { text-align: right; padding: 0 4px 0 6px; }
+  .dsh-ex-searchnav select { width: 112px; }
+}
+
+/* <=800px: one scrollable nav row instead of a wrapping band that would
+   overflow the reserved --ex-chrome-nav height. The return-to-session button,
+   when present, is pinned to the front of the scroll so it is reachable first. */
+@media screen and (max-width: 800px) {
+  .dsh-ex-nb {
+    justify-content: flex-start;
+    flex-flow: row nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: 28px;
+    padding: 4px 8px 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dsh-ex-nb::-webkit-scrollbar { display: none; }
+  .dsh-ex-nb button { flex: 0 0 auto; }
+  body[data-dsh-exhentai-active="true"] .dsh-ex-nb button.dsh-ex-current-session {
+    order: -1;
+    flex: 0 0 auto;
+    margin: 0 8px 0 0;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .dsh-ex-index { padding: 0 4px 6px; }
+  .dsh-ex-ido { margin: 6px auto 4px; padding: 4px; }
+  .dsh-ex-ih { padding-bottom: 4px; }
+  .dsh-ex-idi { padding: 4px; border-width: 1px; }
+  .dsh-ex-cats,
+  .dsh-ex-cats tbody { display: block; }
+  .dsh-ex-cats tbody {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+  .dsh-ex-cats tr { display: contents; }
+  .dsh-ex-cats td { display: block; padding: 0; }
+  body[data-dsh-exhentai-active="true"] .dsh-ex-cs {
+    width: auto !important;
+    min-width: 76px;
+    max-width: 100%;
+    padding: 0 6px;
+    letter-spacing: 0.4px;
+    height: 24px;
+    line-height: 24px;
+  }
+  .dsh-ex-search-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 3px 4px;
+    padding: 3px 0;
+  }
+  .dsh-ex-search-row input[type="text"] {
+    flex: 1 1 180px;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+  }
+  .dsh-ex-search-row input[type="button"] { margin: 0; min-height: 26px; }
+  .dsh-ex-workspaces { padding: 3px 0 0; margin-bottom: 3px; gap: 3px; }
+  body[data-dsh-exhentai-active="true"] .dsh-ex-workspace {
+    font-size: 8.5pt;
+    min-height: 22px;
+    padding: 1px 6px;
+  }
+  .dsh-ex-range { box-sizing: border-box; width: 100%; margin: 3px auto; }
+  .dsh-ex-found { font-size: 9pt; padding: 2px 0 0; }
+  .dsh-ex-searchnav { padding-bottom: 4px; }
+  .dsh-ex-itg td { padding: 3px; overflow-wrap: anywhere; }
+  .dsh-ex-itg th { padding: 3px; }
+  .dsh-ex-posted { width: 86px; font-size: 7.5pt; white-space: normal; }
+  .dsh-ex-catcell { width: 76px; }
+  .dsh-ex-catcell .dsh-ex-cs,
+  .dsh-ex-catcell .dsh-ex-ct1,
+  .dsh-ex-catcell .dsh-ex-ct2,
+  .dsh-ex-catcell .dsh-ex-ct3,
+  .dsh-ex-catcell .dsh-ex-ct4,
+  .dsh-ex-catcell .dsh-ex-ct5,
+  .dsh-ex-catcell .dsh-ex-ct6,
+  .dsh-ex-catcell .dsh-ex-ct7,
+  .dsh-ex-catcell .dsh-ex-ct8,
+  .dsh-ex-catcell .dsh-ex-ct9,
+  .dsh-ex-catcell .dsh-ex-cta {
+    width: 68px !important;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 7.5pt;
+    letter-spacing: 0;
+  }
+  .dsh-ex-gt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .dsh-ex-thumb { min-width: 0; flex-basis: 100%; max-width: none; }
+  .dsh-ex-notice {
+    top: calc(var(--ex-chrome-nav, 32px) + 4px);
+    font-size: 9pt;
+    padding: 3px 8px;
+  }
+  .dsh-ex-stuff { margin: 6px auto 4px; padding: 4px; }
+  .dsh-ex-optouter { margin: 6px auto 8px 0; }
 }
 
 /* ==== Accessibility ==== */
@@ -1540,18 +1902,17 @@ body[data-dsh-exhentai-active="true"] [data-read-aloud]:hover {
   }
 }
 @media (forced-colors: active) {
-  body[data-dsh-exhentai-active="true"] :is([class$="_bubble"], [data-message-bubble]),
-  body[data-dsh-exhentai-active="true"] [class$="_primary"],
-  body[data-dsh-exhentai-active="true"] [class$="_header"]:has([class$="_titleRow"]),
-  .dsh-ex-ido, .dsh-ex-gm, .dsh-ex-cs {
+  body[data-dsh-exhentai-active="true"] :is([class$="_bubble"], [data-message-bubble], [data-composer-card]) {
     box-shadow: none !important;
   }
-  .dsh-ex-cs, .dsh-ex-itg, .dsh-ex-idi {
+  .dsh-ex-ido, .dsh-ex-idi, .dsh-ex-itg, .dsh-ex-cs, .dsh-ex-stuff,
+  .dsh-ex-workspace, .dsh-ex-current-session, .dsh-ex-notice, .dsh-ex-thumb {
     border: 1px solid CanvasText;
   }
   body[data-dsh-exhentai-active="true"] [data-sidebar-right-guide-entry],
   body[data-dsh-exhentai-active="true"] [data-sidebar-right-panel][data-sidebar-right-open] [data-dockkit-tab],
-  body[data-dsh-exhentai-active="true"] [data-files-row] {
+  body[data-dsh-exhentai-active="true"] [data-files-row],
+  body[data-dsh-exhentai-active="true"] [class*="_sidebarCol"] :is([data-row-key^="session:"], [data-row-key^="workspace:"]) {
     border: 1px solid CanvasText;
   }
 }

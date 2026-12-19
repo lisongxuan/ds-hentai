@@ -139,10 +139,25 @@ export function createDemoHost(store, options) {
     set(id) { return this.setLocale(id) }
   }
 
+  const useSessions = (selector) => React.useSyncExternalStore(
+    sessions.list.subscribe,
+    () => (typeof selector === 'function' ? selector(sessions.list.getSnapshot()) : sessions.list.getSnapshot())
+  )
+  const useWorkspaces = (selector) => React.useSyncExternalStore(
+    workspaces.list.subscribe,
+    () => (typeof selector === 'function' ? selector(workspaces.list.getSnapshot()) : workspaces.list.getSnapshot())
+  )
+  const usePanelInfo = (selector) => React.useSyncExternalStore(
+    (listener) => panelInfo.subscribe(listener),
+    () => (typeof selector === 'function' ? selector(panelInfo.getSnapshot()) : panelInfo.getSnapshot())
+  )
+  const standardProps = () => ({ useSessions, useWorkspaces, usePanelInfo })
+
   const renderSlot = (name) => {
     const entry = slotItems[name]
     if (!entry) return
-    const props = typeof entry.descriptor.inject === 'function' ? entry.descriptor.inject() : {}
+    const injected = typeof entry.descriptor.inject === 'function' ? entry.descriptor.inject() : {}
+    const props = Object.assign({}, standardProps(), injected)
     if (name === 'shell.overlay') {
       if (!overlayTarget) return
       if (!overlayRoot) overlayRoot = createRoot(overlayTarget)
@@ -159,11 +174,11 @@ export function createDemoHost(store, options) {
 
   const slots = {
     inject(name, factory) {
-      if (name === 'shell.overlay' && options && options.noOverlay) {
-        throw new Error('slot not declared: shell.overlay')
-      }
       if (typeof factory === 'function') factory()
     },
+    entries() { return Object.keys(slotItems).filter((name) => slotItems[name]).map((name) => ({ name })) },
+    entriesOfSlot() { return [] },
+    subscribe() { return () => {} },
     register(descriptor, Component) {
       const name = descriptor && descriptor.name
       if (!name) return () => {}
@@ -177,56 +192,151 @@ export function createDemoHost(store, options) {
     }
   }
 
-  const sessions = {
-    list: {
+  const sessionRow = (item, live) => Object.assign({}, item, {
+    displayTitle: item.title,
+    running: false,
+    blank: !item.messageCount,
+    title: item.title,
+    updatedAt: item.updatedAt,
+    retainedBy: item.id === live.currentId ? { mainView: 1 } : {}
+  })
+
+  const sessionFace = (sessionId) => {
+    const row = store.get().sessions.find((item) => item.id === sessionId)
+    if (!row) return null
+    return {
+      id: row.id,
       getSnapshot() {
         const live = store.get()
-        const byId = Object.create(null)
-        for (const item of live.sessions) {
-          const row = Object.assign({}, item, {
-            retainedBy: item.id === live.currentId ? { mainView: 1 } : {}
-          })
-          delete row.selected
-          byId[item.id] = row
+        const current = live.sessions.find((item) => item.id === sessionId)
+        if (!current) return null
+        return {
+          id: current.id,
+          title: current.title,
+          displayTitle: current.title,
+          updatedAt: current.updatedAt,
+          running: false,
+          blank: !current.messageCount,
+          removed: false,
+          subagent: null,
+          promptError: null
         }
-        return { byId, ids: live.sessions.map((item) => item.id), phase: 'ready', projectionsBySession: {} }
-      }
-    },
-    getSnapshot() { return this.list.getSnapshot() },
-    select: (id) => store.select(id),
-    setCurrent: (id) => store.select(id),
-    open: (id) => store.select(id),
-    create: () => store.create(),
-    fork: (opts) => store.fork(opts || {}),
-    scope: (sessionId) => ({
-      conversation: {
-        send: (text) => store.send(text, sessionId)
-      }
-    }),
-    binding: (sessionId) => ({
-      session: {
-        rename: (title) => store.rename(sessionId, title),
-        command: (line) => store.command(sessionId, line),
-        projections: {
-          faceOf(key) {
-            return {
-              getSnapshot() {
-                const row = store.get().sessions.find((item) => item.id === sessionId)
-                if (key === 'permissions') return store.readPermission(sessionId)
-                if (key === 'sessionStats') return (row && row.stats) || null
-                if (key === 'tokenUsage') return (row && row.tokens) || null
-                return null
-              }
-            }
+      },
+      rename: (title) => store.rename(sessionId, title),
+      command: (line) => store.command(sessionId, line),
+      projections: {
+        faceOf(key) {
+          return {
+            getSnapshot() {
+              const live = store.get()
+              const current = live.sessions.find((item) => item.id === sessionId)
+              if (!current) return null
+              if (key === 'permissions') return store.readPermission(sessionId)
+              if (key === 'sessionStats') return current.stats || null
+              if (key === 'tokenUsage') return current.tokens || null
+              return null
+            },
+            subscribe() { return () => {} }
           }
         }
       }
+    }
+  }
+
+  let listState = null
+  let listSnapshot = null
+  const readSessionList = () => {
+    const live = store.get()
+    if (live === listState && listSnapshot !== null) return listSnapshot
+    const byId = Object.create(null)
+    for (const item of live.sessions) {
+      const row = sessionRow(item, live)
+      delete row.selected
+      byId[item.id] = row
+    }
+    listState = live
+    listSnapshot = { byId, ids: live.sessions.map((item) => item.id), phase: 'ready', projectionsBySession: {} }
+    return listSnapshot
+  }
+
+  const sessions = {
+    list: {
+      getSnapshot: readSessionList,
+      subscribe(listener) { return store.subscribe(() => listener()) }
+    },
+    getSnapshot: readSessionList,
+    subscribe(listener) { return store.subscribe(() => listener()) },
+    select: (id) => store.select(id),
+    setCurrent: (id) => store.select(id),
+    open: (id) => store.select(id),
+    create: (workspaceId) => store.create(workspaceId),
+    fork: (opts) => store.fork(opts || {}),
+    scope: (sessionId) => ({
+      conversation: {
+        send: (text) => store.send(text, sessionId),
+        cancel: () => false,
+        updateQueue: () => false
+      }
+    }),
+    binding: (sessionId) => ({
+      session: sessionFace(sessionId),
+      ctx: null
     })
   }
 
   const workspaces = {
-    list: { getSnapshot: () => store.get().workspaces },
-    archiveSession: (sessionId) => store.archive(sessionId)
+    list: {
+      getSnapshot: () => store.get().workspaces,
+      subscribe(listener) { return store.subscribe(() => listener()) }
+    },
+    startSession: (workspaceId) => store.create(workspaceId),
+    archiveSession: (sessionId) => { store.archive(sessionId); return Promise.resolve() },
+    getSnapshot: () => store.get().workspaces
+  }
+
+  // Mirrors DSH 0.3's uiWorkspace navigation service: sessions are opened
+  // through openSession, new sessions through startSession, forks are created
+  // without moving the current selection, and archive updates the host list.
+  const uiWorkspace = {
+    openSession(target) {
+      const id = typeof target === 'string'
+        ? target
+        : target && (target.sessionId || target.id)
+      return store.select(id)
+    },
+    startSession(workspaceId) {
+      return store.create(workspaceId)
+    },
+    async connectWorkspace(workspaceId) {
+      return store.create(workspaceId)
+    },
+    async forkSession(sessionId, onCreated) {
+      const childId = store.fork({ sessionId, increaseTitle: true, open: false })
+      if (childId && typeof onCreated === 'function') onCreated(childId)
+      return childId
+    },
+    async archiveSession(sessionId) {
+      store.archive(sessionId)
+    },
+    async openWorkspace(workspaceId, beforeOpen) {
+      const id = store.create(workspaceId)
+      if (typeof beforeOpen === 'function') beforeOpen(id)
+      store.select(id)
+      return id
+    },
+    async unarchiveSession(sessionId) {
+      store.unarchive(sessionId)
+    },
+    async pinSession() {},
+    async unpinSession() {},
+    async archiveAllSessions() { return [] },
+    async pickDirectory() { return null },
+    async listDirectory() { return { entries: [], crumbs: [] } },
+    async createDirectory() { return null },
+    whenAccess(_workspaceId, _action, callback) {
+      const result = callback()
+      return typeof result === 'function' ? result : () => {}
+    }
   }
 
   const modelDirectories = {
@@ -239,7 +349,32 @@ export function createDemoHost(store, options) {
     }
   }
 
+  let activePanelId = null
+  let panelSnapshot = { activePanelId: null }
+  const panelListeners = new Set()
+  const panelInfo = {
+    getSnapshot: () => panelSnapshot,
+    subscribe(listener) {
+      panelListeners.add(listener)
+      return () => panelListeners.delete(listener)
+    }
+  }
+  const selectPanel = (id) => {
+    const next = id == null ? null : String(id)
+    if (next === activePanelId) return
+    activePanelId = next
+    panelSnapshot = { activePanelId: next }
+    for (const listener of [...panelListeners]) {
+      try { listener(panelSnapshot) } catch {}
+    }
+    emit('panel/change', panelSnapshot)
+  }
+
   const layout = {
+    panelInfo,
+    selectPanel,
+    beginNavigation: () => new AbortController().signal,
+    toggleSidebar() {},
     open(name) {
       if (name === 'settings') store.openSettings()
     },
@@ -260,9 +395,13 @@ export function createDemoHost(store, options) {
     slots,
     sessions,
     workspaces,
+    uiWorkspace,
     modelDirectories,
     layout,
     connection,
+    reflect: {
+      get(name) { return ctx[name] || null }
+    },
     get(name) { return ctx[name] || null },
     effect(setup) {
       let dispose
