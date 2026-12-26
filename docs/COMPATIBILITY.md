@@ -20,12 +20,55 @@ publication:
   `lib` / `src` / `demo` hashes matched the validated tree, so the L3 result
   applies to it.
 
-`0.3.0-rc.4` is the configured L3 target in `scripts/e2e-dsh.mjs` and the
-nightly / dispatch workflow (`.github/workflows/compat-e2e.yml`), and is a
-listed L2/L3 host in `test/compat/catalog.json`; the catalog now records
+At release time, `0.3.0-rc.4` was the configured L3 target in
+`scripts/e2e-dsh.mjs` and the nightly / dispatch workflow
+(`.github/workflows/compat-e2e.yml`), and was a listed L2/L3 host in
+`test/compat/catalog.json`; the catalog then recorded
 `verifiedThrough: "0.3.0-rc.4"`. The published matrix below is the preserved
-`0.7.5` scan and is not rewritten by this validation; it will gain a
-`0.3.0-rc.4` row when `npm run test:compat:all` is run again.
+`0.7.5` scan and is not rewritten by this validation; it will gain newer rows
+when `npm run test:compat:all` is run again.
+
+### Post-release compatibility check (2026-12-26, `0.8.0` tree, no version bump)
+
+The evaluation in
+[docs/COMPATIBILITY-2026-12-26.md](COMPATIBILITY-2026-12-26.md) checked the
+two DSH versions published after `0.3.0-rc.4`: `0.3.0-rc.5` and
+`0.4.0-alpha.1`.
+
+- **L2:** **0 failures** and **7/7 CSS adapters** for both hosts, with no
+  missing stable or best-effort needles.
+- **L1:** the 49 existing jsdom/mock-Cordis tests passed in one shared run;
+  both hosts infer the `full-rc6` face from L2 and are covered by that shared
+  run (not separate per-host runs). One declaration test was added with the
+  fix below, so current L1 is **50/50**.
+- **L3:** an isolated Chromium smoke against the local `ds-hentai@0.8.0`
+  tarball passed **14/14** for `0.3.0-rc.5` and for `0.4.0-alpha.1` on Node
+  24.22.3, in temporary `DSH_HOME` profiles with no real model requests.
+- **Declaration fix:** `@deepseek-ai/cordis` peer range is now
+  `^4.0.1 || >=4.2.0-alpha.0 <5.0.0 || >=4.2.2-alpha.0 <4.2.3`. The explicit
+  `4.2.2-alpha.*` tuple is required because DSH `0.4.0-alpha.1` depends on
+  Cordis `~4.2.2-alpha.3` (`4.2.2-alpha.3` / `4.2.2-alpha.4`) and node-semver
+  only admits a prerelease when a comparator carries a prerelease on the same
+  tuple. Verified with npm's bundled semver 7.8.5: both `4.2.2-alpha.3` and
+  `4.2.2-alpha.4` now satisfy the range (the old range rejected them),
+  `4.2.1` (used by `0.3.0-rc.5`) still satisfies, and `4.2.3-alpha.*` / 5.x
+  are not admitted. The root `package-lock.json` declaration matches
+  `package.json`; the `@deepseek-ai/dsh-client-*` ranges are unchanged.
+- **Catalog and defaults:** `0.3.0-rc.5` and `0.4.0-alpha.1` are listed L2/L3
+  `full-rc6` hosts in `test/compat/catalog.json`, which now records
+  `verifiedThrough: "0.3.0-rc.5"`. The local `npm run test:e2e` default and
+  the scheduled workflow pin are `0.3.0-rc.5`; `0.4.0-alpha.1` remains an
+  explicit target (`--version 0.4.0-alpha.1`, or `workflow_dispatch`).
+
+**Limits of this check:** L1 is still one shared mock suite rather than a
+per-host run; L2 remains a static string probe of published client packages,
+not runtime semantics; L3 is the existing 14-scenario Chromium smoke against
+a local tarball in `dsh web`, not the published npm package, Desktop
+title-bar behavior, or real model/network flows. The pnpm peer warnings seen
+during the evaluation are host-provided-peer warnings that are not
+version-specific. No full `npm run test:compat:all` re-scan was run, so the
+published matrix below remains the preserved `0.7.5` scan and does not gain
+rows for `0.3.0-rc.4`, `0.3.0-rc.5`, or `0.4.0-alpha.1`.
 
 ## Supported baseline
 
@@ -59,11 +102,25 @@ listed L2/L3 host in `test/compat/catalog.json`; the catalog now records
   scheduled workflow target are `0.3.0-rc.4` (the job runs on Node 24.22.3).
   The dictionary/locale, native-composer, gallery, and navigation statements
   below describe this validated contract.
+- **Post-release check (2026-12-26, `0.8.0` tree, no version bump):** DSH
+  `0.3.0-rc.5` and `0.4.0-alpha.1` pass L2 (0 failures, 7/7 CSS adapters) and
+  isolated Chromium L3 (14/14 each) on Node 24.22.3. The shared L1 suite
+  passed 49/49 before the declaration test was added (50/50 current); both new
+  hosts infer `full-rc6` and are listed L2/L3 hosts in
+  `test/compat/catalog.json`. `verifiedThrough` and the default
+  e2e/workflow pin are `0.3.0-rc.5`; `0.4.0-alpha.1` stays an explicit test
+  target. The Cordis peer range explicitly covers `4.2.2-alpha.*` for the
+  0.4.0 line. See
+  [docs/COMPATIBILITY-2026-12-26.md](COMPATIBILITY-2026-12-26.md).
 - The npm `peerDependencies` string is a `||` chain of prerelease branches
   (one `major.minor.patch` tuple each). A single `>=0.0.1-rc.5` does **not**
   match `0.1.0-rc.6` or `0.1.1-rc.2` — node-semver only admits a prerelease
   when some comparator shares that exact tuple and itself carries a
-  prerelease tag. Do not “simplify” the peer range back to a lone `>=`.
+  prerelease tag. Do not “simplify” the peer range back to a lone `>=`. For
+  Cordis the range is
+  `^4.0.1 || >=4.2.0-alpha.0 <5.0.0 || >=4.2.2-alpha.0 <4.2.3`: the explicit
+  `4.2.2-alpha.*` tuple is what admits the Cordis used by DSH
+  `0.4.0-alpha.1`, and it does not widen admission to `4.2.3-alpha.*` or 5.x.
 - Node.js 20+ to build/check this plugin; DSH 0.2.2+ itself needs Node.js >= 24.9 at runtime (the `0.2.3+` / `0.3.0` lines need `^24.22.3 || >=26.13.1`)
 - Modern Chromium, Firefox, or WebKit with CSS custom properties
 - `shell.overlay` (ui-layout) for the gallery chrome; without it the plugin
@@ -282,20 +339,27 @@ dsh web
 
 The table below is the last complete `npm run test:compat:all` scan, run for
 release `0.7.5`, and is regenerated by that command. It is preserved
-validation history; it predates the `0.3.0-rc.4` catalog entry and is not
-expanded by the `0.8.0` validation. `test/compat/catalog.json` lists
-`0.3.0-rc.4` as an L2/L3 host and records `verifiedThrough: "0.3.0-rc.4"`.
-`npm run test:compat` additionally probes the explicit hosts listed in the
-catalog (the 0.2.2 rcs, `0.2.3-alpha.3`, `0.3.0-rc.2/rc.3/rc.4`, and
-`latest`). On the `0.8.0` tree, L2 reports 0 failures: 7/7 CSS adapters for
-`0.3.0-rc.4` and `latest`, plus six best-effort warnings on older `0.1.x`
-hosts. Historically the pin/`latest` probe reported 7/7 CSS adapters with no
-warnings and the L3 install + Playwright smoke passed 6/6 against
-`0.3.0-rc.3` on the 0.7.5 bundle; the `0.8.0` tree's isolated Chromium L3
-passes 14/14 on `0.3.0-rc.4` with no real model requests, and a
+validation history; it predates the `0.3.0-rc.4`, `0.3.0-rc.5`, and
+`0.4.0-alpha.1` catalog entries and is not expanded by the `0.8.0` validation
+or the 2026-12-26 post-release check (no full re-scan was run).
+`test/compat/catalog.json` lists `0.3.0-rc.4`, `0.3.0-rc.5`, and
+`0.4.0-alpha.1` as L2/L3 hosts and records
+`verifiedThrough: "0.3.0-rc.5"`. `npm run test:compat` additionally probes
+the explicit hosts listed in the catalog (the 0.2.2 rcs, `0.2.3-alpha.3`,
+`0.3.0-rc.2/rc.3/rc.4/rc.5`, `0.4.0-alpha.1`, and `latest`). On the `0.8.0`
+tree, the 2026-12-26 evaluation reported L2 with 0 failures: 7/7 CSS adapters
+and no missing needles for `0.3.0-rc.5` and `0.4.0-alpha.1`; release
+validation had reported 7/7 CSS adapters for `0.3.0-rc.4` and `latest`, plus
+six best-effort warnings on older `0.1.x` hosts. Historically the
+pin/`latest` probe reported 7/7 CSS adapters with no warnings and the L3
+install + Playwright smoke passed 6/6 against `0.3.0-rc.3` on the 0.7.5
+bundle; the `0.8.0` tree's isolated Chromium L3 passed 14/14 on
+`0.3.0-rc.4` at release and passed 14/14 on each of `0.3.0-rc.5` and
+`0.4.0-alpha.1` in the 2026-12-26 check, with no real model requests; a
 packed-tarball re-check in a temporary copy reproduced build/check, L1, and
 L2 with matching hashes. The local `npm run test:e2e` default and scheduled
-workflow target are `0.3.0-rc.4`.
+workflow target are `0.3.0-rc.5`; `0.4.0-alpha.1` is tested explicitly with
+`--version 0.4.0-alpha.1`.
 
 <!-- compat-matrix:start -->
 
@@ -376,9 +440,9 @@ best-effort probes warn (or assert a clean degrade) and do not block a PR.
 
 | Layer | Command | What it covers |
 | ----- | ------- | -------------- |
-| L1 | `npm test` (includes `npm run test:l1`) | jsdom + mock Cordis faces: `full-rc6`, `no-overlay`, `no-locale`, `no-sessions`. Theme register and General row; overlay try/catch, markers, Desktop inset, dispose; native composer stays mounted/unobstructed with no composer mode or send bridge and the legacy `ds-hentai:composer` value ignored; native sidebar default and explicit preference; theme host sync only with an actual snapshot/revision refresh and an unchanged durable preference (built-in or durable third-party), cold start without a refresh yields, changed preference or no evidence yields and is not reclaimed, and a fast disable/re-enable treats the host write echo as skin sync; full-width gallery search/pagination/scroll/return-to-session; Front Page retains filter/page/scroll from a session and resets them from the gallery or Settings; empty-profile baseline and external selection; pending host navigation and slow async openSession are superseded without cancelling work; external session/panel navigation exits the gallery; Workspaces gallery filter; `uiWorkspace` New/Fork/Archive paths and legacy fallbacks. **Release 0.8.0: 49/49 passed in full `npm test`.** |
-| L2 | `npm run test:compat` | Preflights the catalog (composer hooks, workspace filter, current-session selectors, `uiWorkspace` and composer `data-*` needles must stay), resolves pin/`latest` from `@deepseek-ai/dsh`, then `npm pack` matching `@deepseek-ai/dsh-client-*` packages. Stable strings must remain; CSS-module suffixes (`_sessionRow`, `_bubble`, …) and best-effort host hooks warn if missing. Offline local runs skip instead of failing; CI does not. **Release 0.8.0: 0 failures; `0.3.0-rc.4` and `latest` 7/7 CSS adapters; six best-effort warnings on older `0.1.x` hosts.** |
-| L1+L2 matrix | `npm run test:compat:all` | Every published `@deepseek-ai/dsh` version. Writes the matrix in this file; it never touches `package.json` (the field `dshCompatibility` was removed in `0.7.0`). The matrix above is the preserved 0.7.5 scan; re-run `npm run test:compat:all` to extend it with `0.3.0-rc.4` (current `0.3.0-rc.4` results are recorded in Validation status and the L2/L3 rows). |
-| L3 | `npm run test:e2e` | Temporary `DSH_HOME`, `npx @deepseek-ai/dsh@<ver> plugin --profile web add ./ds-hentai-*.tgz`, `dsh web --no-open --host 127.0.0.1`, Playwright smoke. `dsh plugin` is a pnpm forwarder, so the script bootstraps a Corepack pnpm shim when PATH has none (the nightly job installs pnpm explicitly); `0.2.2` needs Node >= 24.9 and the `0.2.3+` / `0.3.0` lines need `^24.22.3 || >=26.13.1`. Dismisses preview/onboarding dialogs when present, then checks: plugin applies with the legacy composer dock gone; Front Page is full width and has no composer-mode setting; one skinned native editor is visible with host plugin slots unobstructed; attachments use the host draft slot and release cleanly; gallery search/page/scroll/return, Front Page restoring state from a session and resetting it from the gallery/Settings; Workspaces gallery filter; New Session; Fork refusal notice staying in the gallery; Archive staying on the list and dropping Return when no session is current; external host panel/session switches collapsing the gallery; native sidebar default and explicit-off persistence; an external Appearance switch not reclaimed and native General re-enabling the skin; Open Host Settings; and a narrow 390 px viewport where the native composer stays unoccluded. **Release 0.8.0: isolated Chromium L3 on `0.3.0-rc.4` passed 14/14 with no real model requests**; a packed-tarball re-check in a temporary copy reproduced build/check, L1, and L2 with matching hashes (historical 0.7.5 bundle: 6/6 on `0.3.0-rc.3`). Local and scheduled workflow target: `0.3.0-rc.4`. Nightly / `workflow_dispatch` in `.github/workflows/compat-e2e.yml`. |
+| L1 | `npm test` (includes `npm run test:l1`) | jsdom + mock Cordis faces: `full-rc6`, `no-overlay`, `no-locale`, `no-sessions`. Theme register and General row; overlay try/catch, markers, Desktop inset, dispose; native composer stays mounted/unobstructed with no composer mode or send bridge and the legacy `ds-hentai:composer` value ignored; native sidebar default and explicit preference; theme host sync only with an actual snapshot/revision refresh and an unchanged durable preference (built-in or durable third-party), cold start without a refresh yields, changed preference or no evidence yields and is not reclaimed, and a fast disable/re-enable treats the host write echo as skin sync; full-width gallery search/pagination/scroll/return-to-session; Front Page retains filter/page/scroll from a session and resets them from the gallery or Settings; empty-profile baseline and external selection; pending host navigation and slow async openSession are superseded without cancelling work; external session/panel navigation exits the gallery; Workspaces gallery filter; `uiWorkspace` New/Fork/Archive paths and legacy fallbacks. **Release 0.8.0: 49/49 passed in full `npm test`.** **Post-release 2026-12-26: the 49 existing tests still pass; a declaration test keeps the Cordis `4.2.2-alpha.*` tuple, lockfile agreement, and catalog hosts in sync (current 50/50).** |
+| L2 | `npm run test:compat` | Preflights the catalog (composer hooks, workspace filter, current-session selectors, `uiWorkspace` and composer `data-*` needles must stay), resolves pin/`latest` from `@deepseek-ai/dsh`, then `npm pack` matching `@deepseek-ai/dsh-client-*` packages. Stable strings must remain; CSS-module suffixes (`_sessionRow`, `_bubble`, …) and best-effort host hooks warn if missing. Offline local runs skip instead of failing; CI does not. **Release 0.8.0: 0 failures; `0.3.0-rc.4` and `latest` 7/7 CSS adapters; six best-effort warnings on older `0.1.x` hosts.** **Post-release 2026-12-26 evaluation: `0.3.0-rc.5` and `0.4.0-alpha.1` both 0 failures and 7/7 CSS adapters.** |
+| L1+L2 matrix | `npm run test:compat:all` | Every published `@deepseek-ai/dsh` version. Writes the matrix in this file; it never touches `package.json` (the field `dshCompatibility` was removed in `0.7.0`). The matrix above is the preserved 0.7.5 scan; re-run `npm run test:compat:all` to extend it with `0.3.0-rc.4`, `0.3.0-rc.5`, and `0.4.0-alpha.1` (newer results are recorded in Validation status and the L2/L3 rows; the 2026-12-26 check did not run a full re-scan). |
+| L3 | `npm run test:e2e` | Temporary `DSH_HOME`, `npx @deepseek-ai/dsh@<ver> plugin --profile web add ./ds-hentai-*.tgz`, `dsh web --no-open --host 127.0.0.1`, Playwright smoke. `dsh plugin` is a pnpm forwarder, so the script bootstraps a Corepack pnpm shim when PATH has none (the nightly job installs pnpm explicitly); `0.2.2` needs Node >= 24.9 and the `0.2.3+` / `0.3.0` lines need `^24.22.3 || >=26.13.1`. Dismisses preview/onboarding dialogs when present, then checks: plugin applies with the legacy composer dock gone; Front Page is full width and has no composer-mode setting; one skinned native editor is visible with host plugin slots unobstructed; attachments use the host draft slot and release cleanly; gallery search/page/scroll/return, Front Page restoring state from a session and resetting it from the gallery/Settings; Workspaces gallery filter; New Session; Fork refusal notice staying in the gallery; Archive staying on the list and dropping Return when no session is current; external host panel/session switches collapsing the gallery; native sidebar default and explicit-off persistence; an external Appearance switch not reclaimed and native General re-enabling the skin; Open Host Settings; and a narrow 390 px viewport where the native composer stays unoccluded. **Release 0.8.0: isolated Chromium L3 on `0.3.0-rc.4` passed 14/14 with no real model requests**; a packed-tarball re-check in a temporary copy reproduced build/check, L1, and L2 with matching hashes (historical 0.7.5 bundle: 6/6 on `0.3.0-rc.3`). **Post-release 2026-12-26: isolated Chromium L3 passed 14/14 on each of `0.3.0-rc.5` and `0.4.0-alpha.1`.** Local and scheduled workflow target: `0.3.0-rc.5` (`0.4.0-alpha.1` explicit via `--version`). Nightly / `workflow_dispatch` in `.github/workflows/compat-e2e.yml`. |
 
 L3 binds only to loopback and deletes the temporary home unless `DSH_E2E_KEEP_HOME=1`. It does not need a live LLM. Point at an already running GUI with `--url http://127.0.0.1:3080`.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { before, test } from 'node:test'
@@ -257,6 +258,37 @@ test('bundle exports the client plugin contract', async () => {
     assert.equal(session.plugin.THEME.tokens[catalog.theme.token], catalog.theme.tokenValue)
   } finally {
     session.dispose()
+  }
+})
+
+test('package declarations cover the verified Cordis tuple and stay in lockstep with the catalog', async () => {
+  const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
+  const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'))
+  const cordis = pkg.peerDependencies['@deepseek-ai/cordis']
+  const branches = cordis.split('||').map((branch) => branch.trim())
+  // DSH 0.4.0-alpha.1 resolves Cordis ~4.2.2-alpha.3; node-semver only admits
+  // a prerelease when a comparator carries a prerelease on the same tuple.
+  assert.ok(
+    branches.includes('>=4.2.2-alpha.0 <4.2.3'),
+    'the Cordis peer range must keep the explicit 4.2.2-alpha.* tuple'
+  )
+  assert.equal(lock.packages[''].version, pkg.version)
+  assert.deepEqual(lock.packages[''].peerDependencies, pkg.peerDependencies)
+  for (const [name, range] of Object.entries(pkg.peerDependencies)) {
+    if (name.startsWith('@deepseek-ai/dsh-client-')) {
+      assert.equal(range, catalog.peerRange, `${name} must match catalog.peerRange`)
+    }
+  }
+  assert.ok(
+    catalog.hosts.some((host) => host.id === catalog.verifiedThrough),
+    'verifiedThrough must name a catalog host'
+  )
+  for (const version of ['0.3.0-rc.5', '0.4.0-alpha.1']) {
+    const host = catalog.hosts.find((item) => item.id === version)
+    assert.ok(host, `${version} must be a catalog host`)
+    assert.equal(host.kind, 'npm')
+    assert.equal(host.face, 'full-rc6')
+    assert.deepEqual(host.layers, ['l2', 'l3'])
   }
 })
 

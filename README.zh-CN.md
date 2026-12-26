@@ -74,7 +74,7 @@ npm run capture    # 截 Front Page / 对话页 / 右侧边栏 / 设置到 docs/
 npm test           # build + check + L1 + demo
 npm run test:compat  # L2：扫描已发布 DSH 包（pin + latest）
 npm run test:compat:all  # 对每个已发布 @deepseek-ai/dsh 版本跑 L1+L2，写入 docs/COMPATIBILITY.md
-npm run test:e2e     # L3：隔离 DSH_HOME + Chromium/Playwright，对 0.3.0-rc.4（需 Node ^24.22.3 / >=26.13.1 + pnpm；已验证 14/14）
+npm run test:e2e     # L3：隔离 DSH_HOME + Chromium/Playwright，对 0.3.0-rc.5（需 Node ^24.22.3 / >=26.13.1 + pnpm；已验证 14/14）
 npm run test:e2e:latest  # L3：对 npm latest
 npm pack --dry-run # 发布视图关门
 ```
@@ -98,7 +98,7 @@ npm pack --dry-run # 发布视图关门
 
 纯浏览器端插件，不改 DSH 文件。会话、回复、设置、工作区导航和原生输入框仍走 DeepSeek Harness；皮肤只换壳。偏好存在本机浏览器里；旧的 `ds-hentai:composer` 偏好会被忽略。安装下限是 DSH `0.0.1-rc.5`（第一个带 `shell.overlay` 的版本）；之后的 harness（含当前 `0.3.x-rc`）都放行。
 
-验证历史：历史版本 `0.7.5` 已验证到 DSH `0.3.0-rc.3`（L2：7/7 CSS 适配器，L3：6/6，Node 24.22.3），其已发布矩阵继续保留在 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。`0.8.0` 工作树（2026-12-19）已在发布前通过验收：完整 `npm test` 通过，L1 49/49；L2 0 失败（`0.3.0-rc.4` 与 `latest` 均 7/7 CSS 适配器，旧 `0.1.x` 宿主有六条 best-effort 警告）；隔离 Chromium 上的 DSH `0.3.0-rc.4` L3 14/14，全程未发出真实模型请求；另在临时副本对打包 tarball 复验，build/check、L1、L2 结果复现，且 `lib`/`src`/`demo` 哈希与已验证树一致。`test/compat/catalog.json` 记录 `verifiedThrough: 0.3.0-rc.4`。（`npm run test:e2e:latest` 测 npm `latest`；历史上的 L3 默认钉在 `0.2.2-rc.5`。）详见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+验证历史：历史版本 `0.7.5` 已验证到 DSH `0.3.0-rc.3`（L2：7/7 CSS 适配器，L3：6/6，Node 24.22.3），其已发布矩阵继续保留在 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。`0.8.0` 工作树（2026-12-19）已在发布前通过验收：完整 `npm test` 通过，L1 49/49；L2 0 失败（`0.3.0-rc.4` 与 `latest` 均 7/7 CSS 适配器，旧 `0.1.x` 宿主有六条 best-effort 警告）；隔离 Chromium 上的 DSH `0.3.0-rc.4` L3 14/14，全程未发出真实模型请求；另在临时副本对打包 tarball 复验，build/check、L1、L2 结果复现，且 `lib`/`src`/`demo` 哈希与已验证树一致。`test/compat/catalog.json` 发布时记录 `verifiedThrough: 0.3.0-rc.4`。2026-12-26 的发布后复验（不升版本，详见 [docs/COMPATIBILITY-2026-12-26.md](docs/COMPATIBILITY-2026-12-26.md)）验证了 DSH `0.3.0-rc.5` 与 `0.4.0-alpha.1`：两者的 L2 均为 0 失败、7/7 CSS 适配器；L1 共享 mock 套件 49/49（新增一条声明测试后当前 50/50）；隔离 Chromium L3 各 14/14；Cordis peer 范围现已明确纳入 `4.2.2-alpha.*`，目录记录 `verifiedThrough: 0.3.0-rc.5` 并列出两个宿主，L3 默认 pin 与 workflow 目标为 `0.3.0-rc.5`（`0.4.0-alpha.1` 显式测试），已发布矩阵仍保留 `0.7.5` 扫描结果、未做全量重扫。（`npm run test:e2e:latest` 测 npm `latest`；历史上的 L3 默认钉在 `0.2.2-rc.5`。）详见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
 ## License
 
